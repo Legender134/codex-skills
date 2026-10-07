@@ -119,6 +119,18 @@ precede internal review. A technical verdict that claims visual acceptance
 remains a blocker
 (`TECHNICAL_CANNOT_GRANT_VISUAL_PASS`).
 
+The helper hashes and fully decodes the same bounded bytes (up to 32 MiB and
+16 million canvas pixels). An undecodable, animated, or entirely transparent
+canonical is blocked even if its hash and review assertions match. An opaque
+concept master is allowed here; exported pet alpha and runtime framing remain
+separate technical checks. Select a morphology explicitly. Humanoids also need
+the route, evidence roles and drawing relationships defined in
+[Humanoid Proportion Design](humanoid-proportion-design.md). These checks cannot
+award an anatomy or likeness pass.
+If the image decoder is unavailable, selection is explicitly blocked; use the
+existing pet-media Python environment with Pillow. Other pure contract/scaffold
+helpers do not need to import the decoder or install packages for this check.
+
 Use `gate: "identity"` for these full identity reviews. A general `visual`
 pass does not satisfy this gate; see [Visual QA](visual-qa.md) for exploratory
 scope and handling older generic visual records without rewriting their history.

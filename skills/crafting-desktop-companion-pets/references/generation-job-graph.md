@@ -40,6 +40,8 @@ from the canonical file/hash, selected reference records, and ordered builder
 and independent verdict files. Do not trust a self-asserted
 `identityGateStatus` or opaque verdict IDs; the persisted identity contract must
 exactly match the evaluated internal-pass IDs.
+Also check the selected quorum using [Independent Review Loop](independent-review-loop.md)
+before promotion; pair-only readiness is not the complete production gate.
 
 ## Write the generation or edit request
 
@@ -88,6 +90,13 @@ second review, or an explicit recorded limitation when that review is
 unavailable.
 
 ## Record a bounded batch envelope
+
+Before expanding a pilot's intervals, prove its critical phase connections as
+[Actions and Motion](actions-and-motion.md#prove-phase-connections-before-expansion)
+requires. Record those edge checks in the existing job/contract evidence, without
+creating a competing graph. A key-pose static pass cannot select a failed edge or
+unlock dependent interpolation. Keep this scoped connection diagnostic separate
+from final complete-action acceptance.
 
 Before unattended or multi-action production, record the selected IDs, selected
 masters/pilots, maximum candidates per action, maximum targeted-repair attempts,

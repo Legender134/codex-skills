@@ -43,6 +43,11 @@ proposal remains `PROPOSED`, not `APPROVED`.
 
 ## Reference roles
 
+For action claims from original footage, read [Motion Observation](motion-observation.md).
+A pose still, a requested seek time, or a different camera angle cannot establish
+a complete action. Store observed timing, tracked character ownership and phase
+coverage separately from filenames and intended collection times.
+
 | Role | May govern |
 |---|---|
 | `identity` | face, age impression, hair, marks, and other recognizable traits |

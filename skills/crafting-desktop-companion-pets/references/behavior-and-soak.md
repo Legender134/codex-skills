@@ -50,6 +50,15 @@ hashes, settings, event counts, backgrounds, displays/DPI, repetition,
 dominance, absent actions, invisible rarity, edge behavior, interruption,
 recovery, resources, and logs in [Run summary](../templates/run-summary.json).
 
+For `soakVerdict: "pass"`, bind the actual observation record in `soakEvidence`:
+each entry has `status: "pass"`, the current `packageSha256`, relative
+`evidencePath`, `evidenceSha256`, and `requiredMinutes`/`observedMinutes` matching
+the run. Include that file in `verifiedArtifacts` and local-state classification.
+The summary checks current bytes and consistency, not whether a human/model
+actually observed the runtime. Keep missing required DPI, behavior, or duration
+observations in `unresolvedItems`; a synthetic fixture or a pass flag cannot
+replace them. Do not invent a soak gate for an inapplicable target.
+
 ## Stop rule
 
 Stop adding content when identity, coverage, visual, runtime, behavior, and

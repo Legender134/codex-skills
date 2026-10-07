@@ -7,23 +7,27 @@ import sys
 import tempfile
 import unittest
 
+from PIL import Image
+
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_ROOT / "scripts"))
 
 from contracts import evaluate_identity_gate, sha256_file, validate_visual_verdict
 from prepare_generation_jobs import SelectionError, build_generation_jobs
+from quorum_fixtures import write_quorum_fixture
 
 
 class IdentityGateTest(unittest.TestCase):
     def test_comparison_passes_cannot_select_identity_or_unlock_action_jobs(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"same candidate used in exploration and selection")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             digest = sha256_file(canonical)
             contract = {
                 "identityRoute": "original-brand",
                 "referenceIds": ["approved-brief"],
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": digest,
                 "technicalStatus": "pass",
@@ -56,8 +60,22 @@ class IdentityGateTest(unittest.TestCase):
                     if gates == ("identity", "identity"):
                         self.assertEqual(result["status"], "identity-selected")
                         self.assertEqual(result["acceptedVerdictIds"], contract["visualVerdictIds"])
-                        jobs = build_generation_jobs(contract, [], references, verdicts)
+                        with self.assertRaisesRegex(SelectionError, "quorum required"):
+                            build_generation_jobs(contract, [], references, verdicts)
+                        round_path, _, _ = write_quorum_fixture(Path(raw), "identity", canonical, contract=contract)
+                        jobs = build_generation_jobs(contract, [], references, verdicts,
+                            review_round=round_path, evidence_root=Path(raw))
                         self.assertEqual(jobs["jobs"][0]["kind"], "identity")
+                        strict_round, _, _ = write_quorum_fixture(Path(raw), "strict-identity", canonical,
+                            contract=contract, minimum=9.0)
+                        strict_jobs = build_generation_jobs(contract, [], references, verdicts,
+                            review_round=strict_round, evidence_root=Path(raw), strict_minimum=9.0,
+                            policy_authority_source="explicit fixture >9 user policy")
+                        self.assertEqual(strict_jobs["jobs"][0]["status"], "selected")
+                        self.assertEqual(strict_jobs["selectedReviewPolicy"]["strictMinimumScore"], 9.0)
+                        with self.assertRaisesRegex(SelectionError, "recorded user authority"):
+                            build_generation_jobs(contract, [], references, verdicts,
+                                review_round=strict_round, evidence_root=Path(raw), strict_minimum=9.0)
                         # Earlier general visual evidence stays valid in its own scope.
                         comparison = deepcopy(verdicts[0])
                         comparison.update(verdictId="comparison", gate="visual")
@@ -75,6 +93,7 @@ class IdentityGateTest(unittest.TestCase):
         contract = {
             "identityRoute": "source-faithful",
             "referenceIds": ["identity-1"],
+            "morphology": "object/mechanical",
             "canonicalPath": None,
             "canonicalSha256": None,
             "technicalStatus": "not-run",
@@ -96,11 +115,12 @@ class IdentityGateTest(unittest.TestCase):
     def test_actual_size_independent_visual_pass_selects_identity(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_sha256 = sha256_file(canonical)
             contract = {
                 "identityRoute": "source-faithful",
                 "referenceIds": ["identity-1", "proportion-1"],
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": canonical_sha256,
                 "technicalStatus": "pass",
@@ -186,11 +206,12 @@ class IdentityGateTest(unittest.TestCase):
     ) -> None:
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_sha256 = sha256_file(canonical)
             contract = {
                 "identityRoute": "source-faithful",
                 "referenceIds": ["identity-1", "proportion-1"],
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": canonical_sha256,
                 "technicalStatus": "pass",
@@ -273,11 +294,12 @@ class IdentityGateTest(unittest.TestCase):
     def test_prohibited_reference_cannot_select_source_faithful_identity(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_sha256 = sha256_file(canonical)
             contract = {
                 "identityRoute": "source-faithful",
                 "referenceIds": ["do-not-derive"],
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": canonical_sha256,
                 "technicalStatus": "pass",
@@ -308,11 +330,12 @@ class IdentityGateTest(unittest.TestCase):
     def test_original_brand_style_only_design_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_sha256 = sha256_file(canonical)
             contract = {
                 "identityRoute": "original-brand",
                 "referenceIds": ["style-brief"],
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": canonical_sha256,
                 "technicalStatus": "pass",
@@ -343,11 +366,12 @@ class IdentityGateTest(unittest.TestCase):
     def test_uncertainty_approval_requires_a_recorded_uncertainty(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_sha256 = sha256_file(canonical)
             contract = {
                 "identityRoute": "source-faithful",
                 "referenceIds": [],
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": canonical_sha256,
                 "technicalStatus": "pass",
@@ -394,11 +418,12 @@ class IdentityGateTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_sha256 = sha256_file(canonical)
             contract = {
                 "identityRoute": "source-faithful",
                 "referenceIds": ["identity-1", "proportion-1"],
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": canonical_sha256,
                 "technicalStatus": "pass",

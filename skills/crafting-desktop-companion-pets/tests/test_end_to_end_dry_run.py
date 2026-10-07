@@ -36,6 +36,7 @@ from make_identity_review_sheet import build_identity_review_sheet
 from make_run_summary import build_run_summary
 from measure_identity_geometry import measure_alpha_geometry
 from prepare_generation_jobs import SelectionError, build_generation_jobs
+from quorum_fixtures import write_quorum_fixture
 from prepare_pet_run import prepare_pet_run
 from render_timed_previews import render_timed_preview
 from validate_package import validate_package
@@ -159,11 +160,12 @@ class EndToEndDryRunTest(unittest.TestCase):
     ) -> None:
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_sha256 = _sha256(canonical)
             identity = {
                 "projectId": "review-order",
                 "identityRoute": "original-brand",
+                "morphology": "object/mechanical",
                 "canonicalPath": str(canonical),
                 "canonicalSha256": canonical_sha256,
                 "referenceIds": ["approved-brief"],
@@ -292,11 +294,16 @@ class EndToEndDryRunTest(unittest.TestCase):
                     ],
                 }
             )
+            # The route assertion needs synthetic complete quorum records too;
+            # the actual no-review dry-run identity below remains a candidate.
+            round_path, _, _ = write_quorum_fixture(run, "route-assertion", canonical,
+                contract=selected_for_route_assertion)
             selected_jobs = build_generation_jobs(
                 selected_for_route_assertion,
                 action_contracts,
                 sources["sources"],
                 internal_verdicts,
+                review_round=round_path, evidence_root=run,
             )
             self.assertEqual(selected_jobs["formatRoute"], "v4")
             self.assertEqual(identity["identityGateStatus"], "visual-candidate")

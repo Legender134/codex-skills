@@ -37,6 +37,27 @@ rows—defines the executable fields.
 
 ## Preserve lifecycles and anchors
 
+### Prove phase connections before expansion
+
+Individually passing poses do not establish a passing transition. Before expanding
+a risk pilot, inspect each critical connection (for example launch-to-cruise,
+cruise-to-brake, hand-withdrawal-to-rest, and recovery-to-idle). Derive the edges
+from the selected action, including loop and interruption/recovery paths; do not
+impose these example phases on unrelated pets. In the existing action/job records,
+retain endpoint hashes, intended timing, anchor change, connected body/costume
+features, observations and scoped verdicts. Keep a failed edge blocked even if
+both endpoints are statically selected. Pass early connection diagnostics before
+expanding their dependent intervals; final true-cadence whole-action review is
+still required.
+
+Across independently generated poses, compare connected identity/rendering units,
+not only faces: for a veiled humanoid this can include face–veil–neck–shoulder–
+neckline and torso/costume. Adapt the unit to the target. Carry the selected
+canonical authority into every job; a compatible selected neighbor may supply
+local continuity, never override canonical identity. Older endpoints used for
+acting supply pose/timing only, not a second face/material authority. A role label
+does not prove the image obeyed it; inspect actual adjacent outputs at desktop size.
+
 Props progress through `introduced → acquired → used → released/consumed →
 absent`. Effects progress through `origin → growth/travel → peak → decay →
 cleanup`. Establish caster ownership in [Identity and

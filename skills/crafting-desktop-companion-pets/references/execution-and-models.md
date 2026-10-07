@@ -1,6 +1,7 @@
 # Execution, model capabilities, and resuming work
 
-Use the project's configured roles; model preferences are not runtime evidence.
+Inherit current user-global model, effort, role and concurrency settings;
+task briefs supply context, not project routing overrides. Model preferences are not runtime evidence.
 Record the actual model/effort if the host exposes them, otherwise unknown.
 Changing a file does not change a running task. Retain existing provider, billing
 and concurrency boundaries. Do not default every job to maximal effort.
@@ -63,7 +64,10 @@ irreducible design choice, explicit user-reserved acceptance, or additional auth
 Do not equate advance production approval with acceptance of an unseen image.
 
 Arrange independent review through an available read-only role before it is needed;
-one reviewer can review a coherent batch. Preserve all-frame coverage and hash binding.
+use [Independent Review Loop](independent-review-loop.md) for the selected count,
+independence and acceptance policy. Each reviewer can review a coherent batch,
+but batching cannot reduce the number of independent reviewers per subject.
+Preserve all-frame coverage and hash binding.
 Record the actual role used, not just the configured preference. If unavailable,
 block dependent claims and continue useful independent work. Never ask the user to
 replace internal QA.

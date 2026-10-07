@@ -674,7 +674,7 @@ class FrameQualityAssuranceTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_hash = sha256_file(canonical)
             needs_review["artifactSha256"] = canonical_hash
             needs_review["reviewedArtifactSha256"] = canonical_hash
@@ -683,6 +683,7 @@ class FrameQualityAssuranceTest(unittest.TestCase):
                 {
                     "identityRoute": "source-faithful",
                     "referenceIds": ["identity", "proportion"],
+                    "morphology": "object/mechanical",
                     "canonicalPath": str(canonical),
                     "canonicalSha256": canonical_hash,
                     "technicalStatus": "pass",
@@ -784,13 +785,14 @@ class FrameQualityAssuranceTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as raw:
             canonical = Path(raw) / "canonical.png"
-            canonical.write_bytes(b"canonical identity")
+            Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical)
             canonical_hash = sha256_file(canonical)
             without_notes = dict(omitted_observations, artifactSha256=canonical_hash)
             result = evaluate_identity_gate(
                 {
                     "identityRoute": "source-faithful",
                     "referenceIds": ["identity", "proportion"],
+                    "morphology": "object/mechanical",
                     "canonicalPath": str(canonical),
                     "canonicalSha256": canonical_hash,
                     "technicalStatus": "pass",

@@ -43,6 +43,33 @@ its head. Add the actual reference IDs, permitted changes and generation fields
 from [Generation Job Graph](generation-job-graph.md). This paragraph is the design
 part of a request, not a complete tool prompt or a replacement action contract.
 
+### Adult repair: small head and an elongated silhouette
+
+Example brief: a natural, slightly idealized adult character with a long gown.
+The candidate appears small-headed and thin-necked; the gown hides pelvis and
+knees. This is a hypothetical repair case, not proof that any current pet has
+those defects. First compare the selected source and candidate at equal visible
+height. Separate an anatomical mismatch from hair, costume or framing effects.
+
+If the brief/source comparison supports a structural adaptation, a useful
+drawing instruction is:
+
+> Preserve the selected adult face, hair and costume. Give the head and face
+> the chosen visual weight, connect the neck to shoulders with depth, and build
+> coherent ribcage, waist and pelvis volumes. Retain useful arm/hand/foot scale.
+> Keep the long gown around a credible stance; do not use its waistband as the
+> pelvis or stretch its hem to manufacture leg length. Carry this body into the
+> depth and reaching views. When source views do not resolve hidden joints,
+> explain the proposal with an aligned, fully clothed construction, recording
+> inferred hip/knee/ankle landmarks separately from observed source anatomy.
+
+Use the [adult construction guidance](humanoid-proportion-design.md#natural-adult-modeled-style-construction)
+for sketch aids only when compatible with the brief. This instruction does not
+authorize changing every adult, shrinking a source's large head, inflating the
+body, or treating a separately generated mannequin as anatomy verification.
+An action pose with unresolved garment-covered joints still needs its own
+evidence before claiming those joints work in motion.
+
 ## Case 1: a preferred silhouette is not a measured standard
 
 Observed in the local 2026-09-26 Zi Ling comparison: four frontal candidates
@@ -80,25 +107,55 @@ These are diagnostic examples, not reports of measured outcomes. If evidence
 does not distinguish causes, use a small controlled comparison and record that
 uncertainty rather than inventing a precise numerical correction.
 
-## Case 3: a useful reference can still be the wrong production input
-
-The local 2026-08-30 Li Yingning Q rebuild separated official weapon evidence,
-old character references and a shape-only weapon reference from rejected action
-batches. Its source record explicitly limited old character art to costume and
-proportion reference, and the detailed weapon image to outline reconstruction.
-This records an input-selection correction, not proof that a new pet passed.
-
-Transferable repair: record each input's allowed role, then redraw the required
-pose/materials in the selected style. Do not paste old action pixels or realistic
-weapon texture into a Q body merely because the source looks detailed. Review
-hand contact, prop ownership and occlusion at the key pose and neighboring frames.
-
-For alpha defects or sliding motion, use the causal repair rules in
-[Repair and Convergence](repair-and-convergence.md) and
-[Actions and Motion](actions-and-motion.md); do not generalize these proportion
-cases into a cure for every failure.
-
 ## Retain useful examples without inventing evidence
+
+### Case 3: good endpoints can still make a bad connection
+
+The retained 2026-10-07 Zi Ling flight review recorded one source pose at 8.6,
+but its connection to the older cruise pose around 8.1. Some display-height and
+position difference was registration-related; simultaneous face/veil/neck,
+neckline and costume changes remained a separate structural/rendering concern.
+The local review recommended preserving the good pose, testing uniform
+whole-frame registration, then repairing only the residual connected unit with
+canonical identity retained and the old cruise used for acting only.
+
+This is a diagnosed failure and proposed repair, **not a verified successful
+repair**. The transferable decision is to test the edge before expansion and
+separate registration from structure. Scores are local findings, not calibration
+constants. Private art, source and opinion hashes stay in the run.
+
+In the same run, a withdrawal intermediate had a meaningful hand pose while head
+recovery, sleeve response and alpha separately failed. Cleaning the background
+alone could not fix those acting defects. Diagnose each causal layer, preserve
+the useful hand work, and review the affected neighbors and complete sequence
+after repair. Neither case supplies a whole-action or runtime pass.
+
+### Prospective static validation in the adult route
+
+The local 2026-10-02 skill trial used the Zi Ling D adult direction. It generated
+one front/depth/reach construction board and inspected original pixels plus
+aspect-preserving light/dark/checker simulations at 256×320. This is a specific
+comparison frame, not a new runtime default. The run retains prompts,
+source/candidate hashes, extraction coordinates and builder/independent
+observations; private images remain outside this skill.
+
+The adult study retained its adult skull/shoulder direction and continuous
+neck/chest/waist relationship, with a visible reaching hand and coherent forward
+inclination. It received limited static-construction visual passes. The skirt
+still hid exact pelvis/knee locations; no head-count measurement or complete
+anatomy pass was established.
+
+The transferable decision is to test the selected construction under depth and
+gesture while keeping its route, rather than change a head count until a front
+image looks attractive. A second practical finding was extraction: dividing
+the generated board into equal thirds clipped garment edges; inspecting actual
+gaps and retaining crop coordinates preserved the study views. No artwork was
+stretched or repainted to make those views fit.
+
+This is prospective validation, not a controlled before/after failure repair or
+proof of reliably improved production. A multi-view board has no timed motion,
+loop, independent key-pose continuity, full identity or runtime evidence. Keep
+those states unverified and obtain their own evidence before expanding a pet.
 
 Keep a run-local example record: symptom; source/candidate paths and hashes;
 observations versus hypotheses; repair attempted; features preserved; old/new

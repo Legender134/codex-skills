@@ -28,6 +28,38 @@ thresholds, or automatic visual passes. Do not average the two routes into an
 unrequested large-head adult hybrid. A preference for one character's candidate
 does not select proportions for other characters or reject the whole Q route.
 
+## Natural adult modeled-style construction
+
+When the brief selects a natural, slightly idealized adult build without an
+already selected construction, comparing 7.5- and 8-head sketches is a useful
+starting exercise. Treat them as proposed designs, not measured source values,
+defaults for every adult, or acceptance limits. A selected child, stocky,
+exaggerated or source-specific build retains its own relationships. If the user
+authorizes revising a selected source's proportions, record that adaptation and
+the changed relationships instead of claiming exact source preservation.
+
+Translate the adult direction into whole-body drawing instructions:
+
+- Give the skull and face sufficient visual weight against the shoulders; keep
+  the selected adult features rather than adding Q eyes or a childlike head.
+- Connect the head through a supported neck into shoulders with depth. A tiny
+  skull, elongated thin neck and pinched shoulders must not substitute for grace.
+- Establish ribcage and pelvis volumes before refining the waist. Preserve the
+  selected build, without inflating chest/hips or squeezing the torso into a tube.
+- In a neutral adult sketch, crotch-to-sole near half the crown-to-sole height
+  can help place the legs. This is a rough construction aid, not a measured
+  anatomy rule; account for pose, footwear and the selected source. Locate hip,
+  knee and ankle joints, and retain coherent arm segments and hand/foot scale.
+- Keep clothing around that construction. A high waistband is not the pelvis;
+  a long skirt is not evidence of long legs. Preserve the costume and do not
+  lengthen its silhouette merely to make the character look more sophisticated.
+
+For a small-head or over-elongated adult complaint, first locate the cause in
+the source/candidate comparison: skull size, neck, shoulders/torso, garment mass
+or hidden structure. Revise only the supported affected relationships together;
+do not automatically enlarge the head or shorten unseen legs. A brief that
+deliberately selects a different adult construction remains valid.
+
 ## Make the body relationships explicit
 
 Use [Design and Repair Examples](design-and-repair-examples.md) when a verbal
@@ -40,6 +72,48 @@ survive generation: head versus shoulders, neck connection, torso versus legs,
 ribcage/waist/pelvis flow, limb thickness and length, hand/foot size, and hair and
 garment volume around the body. Use only meaningful target-specific measures.
 Keep requested values separate from observed values and uncertainty.
+
+### Fill the executable construction contract
+
+At canonical selection, set `morphology: "humanoid"`, or set
+`bodyPlan: "humanoid"` for a flying/mechanical/custom humanoid. Leave a new draft's
+morphology undecided until identified; do not keep `project-defined-custom`
+merely to bypass the humanoid requirements. Nonhumanoid animals/objects use
+their own body design and do not need these human fields.
+
+Fill `proportionDesign` in the [identity contract](../templates/identity-contract.json).
+The selection gate requires the chosen route, evidence with the `proportion`
+role, four drawing relationships, and an uncertainty list. Qualitative drawing
+instructions are valid; a numerical head count is optional. An example Q
+construction for a compact swordswoman is:
+
+```json
+{
+  "route": "q-chibi",
+  "basisReferenceIds": ["selected-construction-brief"],
+  "relationships": {
+    "headNeckShoulders": "Keep the selected large simplified skull on a visible short neck and supported shoulders; measure hair separately.",
+    "torsoPelvis": "Keep the selected short torso connected to the pelvis, with enough separate legs for the gesture.",
+    "limbsHandsFeet": "Retain short useful limbs; show the gripping hand outside the sleeve and keep the two boot shapes distinct.",
+    "hairGarmentMass": "Keep both front braids and main robe panels; simplify tertiary patterns without letting hair or sleeves swallow the torso."
+  },
+  "uncertainties": ["The garment hides knees; their exact neutral positions remain inferred."]
+}
+```
+
+This example's compact design is not another character's preset. For
+`modeled-source`, replace all four relationships using that target's age/build
+and observed construction: skull and shoulder span with a supported neck;
+ribcage–waist–pelvis flow; limb lengths/thickness and hand/foot scale; and hair
+and clothing around that body. A stocky or child source retains those
+relationships rather than acquiring an adult slender template. Bind the actual
+approved design/source IDs, not the example ID above.
+
+The guard detects missing instructions and wrong evidence roles; it cannot
+judge whether plausible-sounding instructions describe good anatomy. Keep the
+builder and independent visual reviews. For an older selected run, preserve
+art and decisions, fill the contract from its existing selected evidence, and
+obtain only the missing/stale reviews before requesting new downstream work.
 
 For a head-count diagnostic, define one head as scalp crown to chin, excluding
 hair, hats and ornaments. Compare crown-to-sole stature in a suitable neutral
@@ -54,6 +128,14 @@ clear source views to explain the underlying body. Long garments may cover the
 legs, but hip, knee and foot locations must still explain stance and bending.
 Distinguish observed anatomy from proposed reconstruction. This is a structural
 aid, not a request for a new costume or an uncovered character.
+
+A generated clothed blockout records a proposed reconstruction. Align its
+head, shoulders, pelvis and stance with the dressed candidate before using it
+to explain structure; an unrelated plausible mannequin proves nothing about
+the candidate or source. Retain inferred landmarks as inferred, and obtain
+pose-specific evidence for claims the neutral construction cannot resolve.
+Missing leg evidence need not invalidate an independently supported head/neck
+repair, but it keeps the hidden-leg claim unverified.
 
 Before batch animation, check a neutral view, a side/three-quarter view that
 resolves depth, and a representative action pose that stresses the proportions
@@ -100,6 +182,15 @@ Vary the body relationships being tested, and record generation drift that
 prevents a clean comparison. Show both equal-height structural views and the
 intended desktop-size views, preserving aspect ratio. Do not require a fixed
 candidate count or recreate an already selected design to fill a board.
+
+For a source-relative repair, compare the unchanged source and new candidate
+at equal visible stature, with aspect ratio and a comparable pose/view retained.
+Label hair/ornaments, opaque-background margins and foreshortening that prevent
+an anatomical comparison. Describe observed changes in head/face, neck,
+shoulders, torso, limbs and garment mass separately. A more elongated silhouette
+is not automatically an improvement. Keep static coordination, source/design
+agreement, pose-to-pose structure and actual-runtime readability as separate
+claims; a pass for one does not establish the others.
 
 The builder and independent reviewer judge the selected route's whole-body
 coherence, recognition and desktop readability using the existing identity gate.

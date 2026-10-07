@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 
+from PIL import Image
+
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_ROOT / "scripts"))
@@ -25,6 +27,7 @@ from contracts import (
     validate_visual_verdict,
 )
 from prepare_generation_jobs import InputError, _write_json_atomically
+from quorum_fixtures import write_quorum_fixture
 
 
 HASH_A = "a" * 64
@@ -114,7 +117,7 @@ def write_identity_gate_evidence(
     root: Path,
 ) -> tuple[str, Path, list[Path]]:
     canonical_path = root / "canonical.png"
-    canonical_path.write_bytes(b"canonical identity")
+    Image.new("RGBA", (16, 24), (90, 60, 120, 255)).save(canonical_path)
     canonical_sha256 = hashlib.sha256(canonical_path.read_bytes()).hexdigest()
     references_path = root / "references.json"
     references_path.write_text(
@@ -166,6 +169,7 @@ def selected_identity_contract(root: Path, canonical_sha256: str) -> dict[str, o
     return {
         "identityRoute": "original-brand",
         "referenceIds": ["approved-brief"],
+        "morphology": "object/mechanical",
         "canonicalPath": str(root / "canonical.png"),
         "canonicalSha256": canonical_sha256,
         "technicalStatus": "pass",
@@ -183,6 +187,11 @@ def identity_gate_cli_args(
     references_path: Path, verdict_paths: list[Path]
 ) -> list[str]:
     arguments = ["--references", str(references_path)]
+    root = references_path.parent
+    digest = hashlib.sha256((root / "canonical.png").read_bytes()).hexdigest()
+    round_path, _, _ = write_quorum_fixture(root, "identity", root / "canonical.png",
+        contract=selected_identity_contract(root, digest))
+    arguments.extend(["--review-round", str(round_path), "--evidence-root", str(root)])
     for path in verdict_paths:
         arguments.extend(["--verdict", str(path)])
     return arguments
@@ -353,6 +362,7 @@ class ActionContractTest(unittest.TestCase):
                     {
                         "identityRoute": value,
                         "referenceIds": [],
+                        "morphology": "object/mechanical",
                         "canonicalPath": None,
                         "canonicalSha256": None,
                         "technicalStatus": "not-run",
@@ -427,6 +437,7 @@ class ActionContractTest(unittest.TestCase):
             "projectId": "\ud800",
             "identityRoute": "source-faithful",
             "referenceIds": [],
+            "morphology": "object/mechanical",
             "canonicalPath": None,
             "canonicalSha256": None,
             "technicalStatus": "not-run",
@@ -462,6 +473,7 @@ class ActionContractTest(unittest.TestCase):
                     {
                         "identityRoute": "source-faithful",
                         "referenceIds": [],
+                        "morphology": "object/mechanical",
                         "canonicalPath": None,
                         "canonicalSha256": None,
                         "technicalStatus": "not-run",
@@ -1057,6 +1069,7 @@ class JobDependencyTest(unittest.TestCase):
                     "independent-visual.json",
                     "jobs.json",
                     "references.json",
+                    "qa",
                 },
             )
 

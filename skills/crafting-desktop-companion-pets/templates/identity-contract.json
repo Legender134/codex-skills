@@ -3,7 +3,19 @@
   "projectId": "draft-pet",
   "identityRoute": "source-faithful",
   "formatRoute": "undecided",
-  "morphology": "project-defined-custom",
+  "morphology": null,
+  "bodyPlan": null,
+  "proportionDesign": {
+    "route": null,
+    "basisReferenceIds": [],
+    "relationships": {
+      "headNeckShoulders": null,
+      "torsoPelvis": null,
+      "limbsHandsFeet": null,
+      "hairGarmentMass": null
+    },
+    "uncertainties": []
+  },
   "status": "draft",
   "selection": "candidate",
   "canonicalPath": null,

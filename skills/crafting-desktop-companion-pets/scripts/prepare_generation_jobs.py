@@ -183,11 +183,35 @@ def build_generation_jobs(
     actions: list[dict[str, object]],
     references: list[dict[str, object]],
     verdicts: list[dict[str, object]],
+    *, review_round: Path | None = None, evidence_root: Path | None = None,
+    required_reviewers: int = 3,
+    strict_minimum: float = 8.5, score_scale_maximum: float = 10,
+    distinct_model_routes_required: bool = False, policy_authority_source: str | None = None,
 ) -> dict[str, object]:
     """Build a deterministic identity-rooted generation graph without side effects."""
     root_job, canonical_sha256 = _selected_identity_root(
         identity, references, verdicts
     )
+    if review_round is None or evidence_root is None:
+        raise SelectionError("current identity review quorum required; pair evidence is not production selection")
+    if (type(required_reviewers) is not int or required_reviewers < 1
+            or type(distinct_model_routes_required) is not bool):
+        raise SelectionError("invalid selected review policy")
+    if (required_reviewers != 3 or strict_minimum != 8.5 or score_scale_maximum != 10):
+        if not isinstance(policy_authority_source, str) or not policy_authority_source.strip():
+            raise SelectionError("nondefault review policy requires recorded user authority")
+    from check_review_quorum import check_bound_round
+    try:
+        quorum = check_bound_round(review_round, evidence_root,
+            subject_path=Path(identity["canonicalPath"]), subject_sha256=canonical_sha256.lower(),
+            gate="identity", required_reviewers=required_reviewers, expected_contract=identity,
+            strict_minimum=strict_minimum, score_scale_maximum=score_scale_maximum,
+            distinct_model_routes_required=distinct_model_routes_required)
+    except (ValueError, OSError, TypeError, KeyError) as error:
+        raise SelectionError(f"cannot verify identity quorum: {error}") from error
+    if not quorum["reviewRecordsEligible"]:
+        raise SelectionError("current identity review quorum incomplete: " + "; ".join(quorum["issues"]))
+    root_job["reviewQuorumStatus"] = "verified-records"
     jobs: list[dict[str, object]] = [root_job]
     for action in sorted(actions, key=lambda item: item["actionId"]):
         action_id = action["actionId"]
@@ -230,6 +254,11 @@ def build_generation_jobs(
         "status": "draft",
         "selection": "candidate",
         "jobs": jobs,
+        "reviewQuorumEvidence": quorum,
+        "selectedReviewPolicy": {"requiredIndependentReviewers": required_reviewers,
+            "strictMinimumScore": strict_minimum, "scoreScaleMaximum": score_scale_maximum,
+            "distinctModelRoutesRequired": distinct_model_routes_required,
+            "authoritySource": policy_authority_source},
     }
     issues = validate_job_manifest(manifest)
     if issues:
@@ -278,6 +307,13 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--verdict", action="append", default=[], type=Path)
     parser.add_argument("--actions", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--review-round", type=Path)
+    parser.add_argument("--evidence-root", type=Path)
+    parser.add_argument("--required-independent-reviewers", type=int, default=3)
+    parser.add_argument("--strict-minimum-score", type=float, default=8.5)
+    parser.add_argument("--score-scale-maximum", type=float, default=10)
+    parser.add_argument("--distinct-model-routes-required", action="store_true")
+    parser.add_argument("--review-policy-authority-source")
     return parser.parse_args(argv)
 
 
@@ -307,7 +343,15 @@ def main(argv: list[str] | None = None) -> int:
         actions, action_paths = _read_actions(actions_path, canonical_sha256)
         if output_path in action_paths:
             raise InputError("output must not replace an action contract")
-        manifest = build_generation_jobs(identity, actions, references, verdicts)
+        manifest = build_generation_jobs(identity, actions, references, verdicts,
+            review_round=args.review_round, evidence_root=args.evidence_root,
+            required_reviewers=args.required_independent_reviewers,
+            strict_minimum=args.strict_minimum_score, score_scale_maximum=args.score_scale_maximum,
+            distinct_model_routes_required=args.distinct_model_routes_required,
+            policy_authority_source=args.review_policy_authority_source)
+        for relative in manifest["reviewQuorumEvidence"]["verifiedFiles"]:
+            if output_path == (args.evidence_root / relative).resolve():
+                raise InputError("output must not replace review quorum evidence")
         _write_json_atomically(output_path, manifest)
     except SelectionError as error:
         print(error, file=sys.stderr)

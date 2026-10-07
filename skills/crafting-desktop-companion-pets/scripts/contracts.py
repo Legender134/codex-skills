@@ -3,10 +3,10 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict, dataclass
 import hashlib
+from io import BytesIO
 import math
 from pathlib import Path, PurePosixPath
 import re
-
 
 IDENTITY_ROUTES = {"source-faithful", "original-brand"}
 AUTHORITATIVE_EVIDENCE_CLASSES = {
@@ -85,6 +85,14 @@ _IDENTITY_ARTIFACT_STATES = frozenset(
 _SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
 MAX_JSON_NESTING_DEPTH = 128
 _MAX_UNTRUSTED_IMAGE_PIXELS = 16 * 1024 * 1024
+_MAX_CANONICAL_BYTES = 32 * 1024 * 1024
+_MORPHOLOGIES = frozenset({
+    "humanoid", "quadruped/animal", "flying", "object/mechanical",
+    "amorphous/abstract", "project-defined-custom",
+})
+_HUMANOID_RELATIONSHIPS = (
+    "headNeckShoulders", "torsoPelvis", "limbsHandsFeet", "hairGarmentMass",
+)
 _MATURITY_STAGES = (
     "research-candidate",
     "identity-candidate",
@@ -741,6 +749,11 @@ def evaluate_identity_gate(
     references: list[dict[str, object]],
     verdicts: list[dict[str, object]],
 ) -> dict[str, object]:
+    """Legacy pair-evidence check; final production selection also needs bound quorum.
+
+    The historical identity-selected status is this pair contract's result, not
+    authority to generate actions. prepare_generation_jobs enforces current quorum.
+    """
     structural_issues = validate_json_structure(contract, "contract")
     structural_issues.extend(validate_json_structure(references, "references"))
     structural_issues.extend(validate_json_structure(verdicts, "verdicts"))
@@ -842,7 +855,11 @@ def evaluate_identity_gate(
     if not canonical_path or not canonical_sha256:
         return _result("identity-candidate", [], None, [])
     try:
-        actual_sha256 = sha256_file(Path(canonical_path))
+        with Path(canonical_path).open("rb") as source:
+            canonical_bytes = source.read(_MAX_CANONICAL_BYTES + 1)
+        if len(canonical_bytes) > _MAX_CANONICAL_BYTES:
+            raise ValueError("canonical image exceeds encoded byte limit")
+        actual_sha256 = hashlib.sha256(canonical_bytes).hexdigest()
     except (OSError, ValueError):
         return _result(
             "blocked",
@@ -869,6 +886,33 @@ def evaluate_identity_gate(
             None,
             [],
         )
+
+    # Hash and decode the same bytes. A filename, digest or asserted technical
+    # status cannot establish that an image actually exists.
+    try:
+        from PIL import Image
+    except ImportError:
+        return _result("blocked", [Issue(
+            "CANONICAL_IMAGE_DECODER_UNAVAILABLE", "contract.canonicalPath",
+            "Use the pet-media Python environment with Pillow for canonical decoding.",
+        )], actual_sha256, [])
+    try:
+        with Image.open(BytesIO(canonical_bytes)) as image:
+            _validate_untrusted_image_canvas(*image.size)
+            if getattr(image, "n_frames", 1) != 1:
+                raise ValueError("canonical identity must be a single image")
+            image.load()
+            if image.convert("RGBA").getchannel("A").getbbox() is None:
+                raise ValueError("canonical identity is completely transparent")
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return _result("blocked", [Issue(
+            "CANONICAL_IMAGE_INVALID", "contract.canonicalPath",
+            "Canonical identity must be a bounded, decodable, visible single image.",
+        )], actual_sha256, [])
+
+    design_issues = _selected_proportion_design_issues(contract, selected_references)
+    if design_issues:
+        return _result("blocked", design_issues, actual_sha256, [])
 
     technical_issues = [
         Issue(
@@ -966,6 +1010,43 @@ def evaluate_identity_gate(
             accepted_verdict_ids,
         )
     return _result("visual-candidate", technical_issues, actual_sha256, [])
+
+
+def _selected_proportion_design_issues(
+    contract: dict[str, object], references: list[dict[str, object]]
+) -> list[Issue]:
+    """Require an executable humanoid brief without prescribing numerical ratios."""
+    morphology = contract.get("morphology")
+    if not _text_is_one_of(morphology, _MORPHOLOGIES):
+        return [Issue("MORPHOLOGY_REQUIRED", "contract.morphology",
+                      "Select the target body plan before selecting identity.")]
+    if morphology != "humanoid" and contract.get("bodyPlan") != "humanoid":
+        return []
+    design = contract.get("proportionDesign")
+    if not isinstance(design, dict):
+        return [Issue("HUMANOID_PROPORTION_DESIGN_REQUIRED", "contract.proportionDesign",
+                      "Record the selected humanoid design route and body relationships.")]
+    issues: list[Issue] = []
+    if not _text_is_one_of(design.get("route"), {"q-chibi", "modeled-source"}):
+        issues.append(Issue("HUMANOID_DESIGN_ROUTE_REQUIRED", "contract.proportionDesign.route",
+                            "Choose q-chibi or modeled-source independently of render quality."))
+    basis = design.get("basisReferenceIds")
+    proportion_ids = {reference["id"] for reference in references
+                      if "proportion" in reference.get("roles", [])
+                      and _reference_supports_role(reference, "proportion")}
+    if not _nonempty_string_list(basis) or any(ref not in proportion_ids for ref in basis):
+        issues.append(Issue("PROPORTION_DESIGN_BASIS_REQUIRED", "contract.proportionDesign.basisReferenceIds",
+                            "Bind the design to selected target evidence or its approved design brief."))
+    relationships = design.get("relationships")
+    for key in _HUMANOID_RELATIONSHIPS:
+        if not isinstance(relationships, dict) or not _nonempty_text(relationships.get(key)):
+            issues.append(Issue("HUMANOID_RELATIONSHIP_REQUIRED",
+                                f"contract.proportionDesign.relationships.{key}",
+                                "Record a target-specific drawing instruction; qualitative constraints are valid."))
+    if not _string_list(design.get("uncertainties")):
+        issues.append(Issue("PROPORTION_UNCERTAINTIES_INVALID", "contract.proportionDesign.uncertainties",
+                            "Record unresolved anatomy or occlusion as a list; do not invent measurements."))
+    return issues
 
 
 def _nonempty_text(value: object) -> bool:
@@ -1755,6 +1836,9 @@ def _maturity_defaults(blockers: set[str] | None = None) -> dict[str, object]:
         "maturity": _MATURITY_STAGES[0],
         "technicalStatus": "unverified",
         "visualStatus": "not-reviewed",
+        "scopedVisualStatus": "not-reviewed",
+        "selectedDelivery": None,
+        "missingActionReviews": [],
         "packageStatus": "not-packaged",
         "runtimeStatus": "unverified",
         "installedStatus": "not-authorized",
@@ -1771,6 +1855,8 @@ def _maturity_defaults(blockers: set[str] | None = None) -> dict[str, object]:
         "releaseAuthority": False,
         "blockers": sorted(blockers or set()),
         "unverifiedChecks": ["formal gates", "runtime Registry and Catalog"],
+        "unresolvedItems": [],
+        "soakEvidence": [],
     }
 
 
@@ -2136,6 +2222,15 @@ def _valid_internal_visual_passes(
         if verified_artifacts.get(normalized_path) != artifact_sha.lower():
             blockers.add(f"{prefix}_ARTIFACT_UNVERIFIED")
             continue
+        binding: dict[str, object] = {}
+        if "deliverySha256" in record or "coveredActionIds" in record:
+            ids = record.get("coveredActionIds")
+            delivery_sha = record.get("deliverySha256")
+            if (not _valid_sha256(delivery_sha) or not _nonempty_string_list(ids)
+                    or len(ids) != len(set(ids))):
+                blockers.add(f"{prefix}_DELIVERY_BINDING_INVALID")
+                continue
+            binding = {"deliverySha256": delivery_sha.lower(), "coveredActionIds": list(ids)}
         normalized_id = verdict_id.strip()
         item = (normalized_path, artifact_sha.lower(), gate, reviewer)
         assert isinstance(review_sequence, int)
@@ -2158,6 +2253,7 @@ def _valid_internal_visual_passes(
                 "decision": "pass",
                 "reviewer": reviewer,
                 "reviewSequence": review_sequence,
+                **binding,
             }
         )
     return sorted(
@@ -2224,11 +2320,65 @@ def _visual_review_coverage(
     return scope, complete
 
 
-def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
+def _unresolved_state(value: object, blockers: set[str]) -> tuple[list, set[str], list[str]]:
+    """Preserve declared gaps, without making optional work a required gate."""
+    if not isinstance(value, list):
+        blockers.add("UNRESOLVED_ITEMS_INVALID")
+        return [], {"final"}, ["unresolved item classification"]
+    scopes: set[str] = set()
+    checks: list[str] = []
+    for item in value:
+        # Legacy strings are unresolved final requirements until classified.
+        if _nonempty_text(item):
+            description, scope, required = item, "final", True
+        elif (isinstance(item, dict)
+              and _nonempty_text(item.get("description", item.get("reason")))
+              and type(item.get("required")) is bool
+              and _text_is_one_of(item.get("scope"),
+                                  {"runtime", "behavior", "final", "final-runtime", "final-behavior"})
+              and _text_is_one_of(item.get("status", "unverified"),
+                                  {"unverified", "needs-review", "partial", "not-applicable"})
+              and (item.get("status") != "not-applicable" or item["required"] is False)):
+            description = item.get("description", item.get("reason"))
+            scope, required = item["scope"].removeprefix("final-"), item["required"]
+        else:
+            blockers.add("UNRESOLVED_ITEMS_INVALID")
+            scopes.add("final")
+            checks.append("unresolved item classification")
+            continue
+        checks.append(description if required else "optional: " + description)
+        if required:
+            scopes.add(scope)
+            blockers.add("REQUIRED_UNVERIFIED_" + scope.upper() + ":" + description)
+    return deepcopy(value), scopes, checks
+
+
+def _soak_evidence_valid(value: object, package_sha: str | None, required_minutes: object,
+                         observed_minutes: object, verified: dict[str, str] | None) -> bool:
+    if not isinstance(value, list) or not value or verified is None or package_sha is None:
+        return False
+    for record in value:
+        if not isinstance(record, dict):
+            return False
+        path = _normalized_artifact_path(record.get("evidencePath"))
+        digest = record.get("evidenceSha256")
+        if (record.get("status") != "pass" or record.get("packageSha256") != package_sha
+                or not _valid_sha256(digest) or path is None or verified.get(path) != digest
+                or not _is_positive_integer(record.get("requiredMinutes"))
+                or not _is_nonnegative_integer(record.get("observedMinutes"))
+                or record["requiredMinutes"] != required_minutes
+                or record["observedMinutes"] != observed_minutes):
+            return False
+    return True
+
+
+def evaluate_maturity(run: dict[str, object], *, review_quorum_verified: bool = False) -> dict[str, object]:
     """Evaluate maturity and authorities from evidenced, non-interchangeable gates.
 
     The function is pure: it produces only new JSON-compatible containers and
     never treats packaging, user acceptance, or evidence as authority.
+    review_quorum_verified is a trusted caller result from disk-bound checking,
+    never a field taken from an untrusted draft. The default cannot promote pairs.
     """
     structural_issues = validate_json_structure(run, "run")
     if structural_issues or not isinstance(run, dict):
@@ -2237,6 +2387,7 @@ def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
         return _maturity_defaults(blockers)
 
     blockers: set[str] = set()
+    unresolved, gap_scopes, gap_checks = _unresolved_state(run.get("unresolvedItems", []), blockers)
     authorities = {
         "install": _authority_value(
             run,
@@ -2302,8 +2453,48 @@ def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
             verified_artifacts, visual_blockers,
         )
     visual_coverage_pass = visual_coverage_pass and not visual_blockers
+    scoped_visual_pass = visual_coverage_pass
+    delivery = None
+    missing_actions: list[str] = []
+    review_scope = run.get("reviewScope", "package")
+    if not _text_is_one_of(review_scope, {"package", "action-repair", "artifact"}):
+        visual_blockers.add("REVIEW_SCOPE_INVALID")
+        visual_coverage_pass = False
+        scoped_visual_pass = False
+    elif review_scope != "artifact" and (
+        formal_gates_claimed or run.get("selectedDelivery")
+        or (review_scope == "action-repair" and scoped_visual_pass)
+    ):
+        from delivery_review import derive_delivery, delivery_coverage
+        try:
+            delivery = derive_delivery(
+                run.get("selectedDelivery"), run.get("_deliveryManifest"), verified_artifacts
+            )
+            review_delivery = dict(delivery)
+            if review_scope == "action-repair":
+                ids = run.get("selectedActionIds")
+                if (not _nonempty_string_list(ids) or len(ids) != len(set(ids))
+                        or not set(ids).issubset(set(delivery["actionIds"]))):
+                    raise ValueError("action repair needs selected package action IDs")
+                review_delivery["actionIds"] = ids
+            missing_actions, delivery_issues = delivery_coverage(
+                review_delivery, required_visual_reviews, internal_visual_passes
+            )
+            visual_blockers.update(delivery_issues)
+            scoped_visual_pass = scoped_visual_pass and not delivery_issues
+        except ValueError:
+            visual_blockers.add("SELECTED_DELIVERY_INVALID_OR_UNVERIFIED")
+            scoped_visual_pass = False
+        visual_coverage_pass = visual_coverage_pass and not visual_blockers
+    # An artifact comparison or local action repair cannot pass a whole pet.
+    if review_scope != "package":
+        visual_coverage_pass = False
     blockers.update(visual_blockers)
-    formal_gates_pass = formal_gates_claimed and visual_coverage_pass
+    pair_evidence_pass = formal_gates_claimed and visual_coverage_pass
+    quorum_pass = review_quorum_verified is True
+    if pair_evidence_pass and not quorum_pass:
+        blockers.add("CURRENT_REVIEW_QUORUM_REQUIRED")
+    formal_gates_pass = pair_evidence_pass and quorum_pass
     user_acceptance = _valid_user_acceptance(
         run.get("userAcceptance"),
         verified_artifacts,
@@ -2317,7 +2508,7 @@ def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
     if identity_gate == "identity-candidate":
         maturity_index = 1
     elif identity_gate == "identity-selected":
-        maturity_index = 2
+        maturity_index = 2 if quorum_pass else 1
     if maturity_index >= 2 and run.get("storyboardGates") == "pass":
         maturity_index = 3
     if formal_gates_pass:
@@ -2329,10 +2520,11 @@ def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
         blockers=blockers,
     )
     runtime_status = "unverified"
-    if formal_gates_pass and runtime_evidence_valid and runtime_package_sha is not None:
+    if (formal_gates_pass and runtime_evidence_valid and runtime_package_sha is not None
+            and "runtime" not in gap_scopes):
         runtime_status = "pass"
         maturity_index = 5
-    elif runtime_evidence_valid:
+    elif runtime_evidence_valid and not formal_gates_pass:
         blockers.add("FORMAL_GATES_REQUIRED_FOR_RUNTIME")
 
     installed_status = "not-authorized" if not authorities["install"] else "unverified"
@@ -2357,20 +2549,30 @@ def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
         blockers.add("SOAK_REQUIRED_DURATION_INVALID")
     if observed_minutes is not None and not valid_observed_minutes:
         blockers.add("SOAK_OBSERVED_DURATION_INVALID")
+    soak_evidence = run.get("soakEvidence", [])
+    soak_evidence_valid = _soak_evidence_valid(
+        soak_evidence, runtime_package_sha, required_minutes, observed_minutes, verified_artifacts
+    ) if soak_verdict == "pass" else False
+    if soak_verdict == "pass" and not soak_evidence_valid:
+        blockers.add("SOAK_OBSERVATION_EVIDENCE_REQUIRED")
     soak_passes = (
         installed_status == "pass"
         and valid_required_minutes
         and valid_observed_minutes
         and observed_minutes >= required_minutes
         and soak_verdict == "pass"
+        and soak_evidence_valid
+        and "behavior" not in gap_scopes
     )
     if soak_passes:
         maturity_index = 7
 
     if maturity_index >= 7 and authorities["integrate"] and authorities["publish"]:
         maturity_index = 8
+    if "final" in gap_scopes:
+        maturity_index = min(maturity_index, 7)
 
-    unverified_checks: list[str] = []
+    unverified_checks: list[str] = list(gap_checks)
     if not formal_gates_pass:
         unverified_checks.append("formal gates")
     if runtime_status != "pass":
@@ -2385,6 +2587,12 @@ def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
         "maturity": _MATURITY_STAGES[maturity_index],
         "technicalStatus": technical_status,
         "visualStatus": visual_status,
+        "pairEvidenceStatus": "pass" if pair_evidence_pass else "not-reviewed",
+        "reviewQuorumStatus": "verified-records" if quorum_pass else "incomplete",
+        "scopedPairEvidenceStatus": "pass" if scoped_visual_pass else "not-reviewed",
+        "scopedVisualStatus": "pass" if scoped_visual_pass and quorum_pass else "not-reviewed",
+        "selectedDelivery": delivery,
+        "missingActionReviews": missing_actions,
         "packageStatus": package_status,
         "runtimeStatus": runtime_status,
         "installedStatus": installed_status,
@@ -2395,6 +2603,8 @@ def evaluate_maturity(run: dict[str, object]) -> dict[str, object]:
         "releaseAuthority": maturity_index == len(_MATURITY_STAGES) - 1,
         "blockers": sorted(blockers),
         "unverifiedChecks": sorted(unverified_checks),
+        "unresolvedItems": unresolved,
+        "soakEvidence": deepcopy(soak_evidence),
     }
 
 

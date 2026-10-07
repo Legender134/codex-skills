@@ -1395,37 +1395,39 @@ def _verify_artifacts(
     verified_index: dict[str, str] = {}
     rendered: list[dict[str, object]] = []
     seen_paths: set[str] = set()
-    context_invalid = False
     if not isinstance(raw_artifacts, list):
         blockers.add("VERIFIED_ARTIFACTS_INVALID")
         return rendered, verified_index
     for index, record in enumerate(raw_artifacts):
         if not isinstance(record, dict):
             blockers.add(f"VERIFIED_ARTIFACT_{index}_INVALID")
-            context_invalid = True
             continue
         path = _normalized_relative_path(record.get("path"))
         expected = record.get("expectedSha256")
-        if path is None or not _is_sha256(expected):
+        if path is None:
             blockers.add(f"VERIFIED_ARTIFACT_{index}_INVALID")
-            context_invalid = True
             continue
         if path in seen_paths:
             blockers.add("VERIFIED_ARTIFACT_DUPLICATE")
-            context_invalid = True
+            # Ambiguous claims invalidate this path, not unrelated evidence.
+            verified_index.pop(path, None)
+            for previous in rendered:
+                if previous["path"] == path:
+                    previous["status"] = "ambiguous"
             continue
         seen_paths.add(path)
+        if not _is_sha256(expected):
+            blockers.add(f"VERIFIED_ARTIFACT_{index}_INVALID")
+            continue
         inventory_record = by_path.get(path)
         actual = inventory_record.get("sha256") if inventory_record else None
         status = "verified"
         if inventory_record is None:
             blockers.add("VERIFIED_ARTIFACT_MISSING")
             status = "missing"
-            context_invalid = True
         elif actual != expected.lower():
             blockers.add("VERIFIED_ARTIFACT_HASH_MISMATCH")
             status = "mismatch"
-            context_invalid = True
         else:
             verified_index[path] = expected.lower()
         rendered.append(
@@ -1437,8 +1439,8 @@ def _verify_artifacts(
             }
         )
     rendered = sorted(rendered, key=lambda item: item["path"])
-    if context_invalid:
-        return rendered, {}
+    # Keep global blockers for final acceptance, but invalidate only consumers
+    # depending on the missing, changed or ambiguous artifact bytes.
     return rendered, dict(sorted(verified_index.items()))
 
 
@@ -1470,6 +1472,9 @@ def _build_run_summary_locked(
             draft.payload, inventory_paths, blockers
         )
         inventory: list[dict[str, object]] = []
+        selection = draft.payload.get("selectedDelivery")
+        manifest_relative = selection.get("manifestPath") if isinstance(selection, dict) else None
+        delivery_manifest = None
         for relative, path, metadata, parent_lock, entry_name in entries:
             if relative == "run-summary.json":
                 if not _same_regular_path_binding(draft.metadata, metadata):
@@ -1485,8 +1490,23 @@ def _build_run_summary_locked(
                     entry_name,
                     read_budget,
                     subject=f"run file {relative}",
+                    retain_contents=(relative == manifest_relative),
                 )
                 snapshots.append(snapshot)
+            if relative == manifest_relative:
+                try:
+                    if snapshot.contents is None or snapshot.size > MAX_DRAFT_BYTES:
+                        raise ValueError("selected manifest exceeds the JSON size bound")
+                    delivery_manifest = json.loads(
+                        snapshot.contents.decode("utf-8"),
+                        parse_constant=_reject_nonstandard_json_constant,
+                        object_pairs_hook=_reject_duplicate_json_object_keys,
+                    )
+                    if validate_json_structure(delivery_manifest, "delivery-manifest"):
+                        raise ValueError("selected manifest structure is invalid")
+                except (UnicodeError, ValueError, RecursionError):
+                    blockers.add("SELECTED_DELIVERY_MANIFEST_INVALID")
+                    delivery_manifest = None
             status = "verified" if relative in assignments else "unclassified"
             inventory.append(
                 {
@@ -1504,9 +1524,116 @@ def _build_run_summary_locked(
         )
         evaluator_input = dict(draft.payload)
         evaluator_input["verifiedArtifactIndex"] = verified_index
-        maturity = evaluate_maturity(evaluator_input)
+        # Ignore draft-supplied context: this object came from the same retained
+        # bytes that were hashed and remain locked through summary publication.
+        evaluator_input["_deliveryManifest"] = delivery_manifest
+        # Draft booleans and legacy pair records cannot certify final quorum.
+        from check_review_quorum import Reader, check_bound_round
+        from delivery_review import derive_delivery
+        quorum_reports = []
+        quorum_issues = []
+        required_reviews = draft.payload.get("requiredVisualReviews", [])
+        declared_rounds = draft.payload.get("reviewRounds", [])
+        quorum_ok = bool(required_reviews) and isinstance(declared_rounds, list) and bool(declared_rounds)
+        quorum_index = {entry["path"]: entry["sha256"] for entry in inventory}
+        # Round references already bind their own hashes; no redundant full-file
+        # declaration quota. Explicitly invalid/ambiguous declarations still
+        # exclude those named paths from every dependent quorum claim.
+        declarations = draft.payload.get("verifiedArtifacts", [])
+        for declaration in declarations if isinstance(declarations, list) else []:
+            path = _normalized_relative_path(declaration.get("path")) if isinstance(declaration, dict) else None
+            if path is not None and path not in verified_index:
+                quorum_index.pop(path, None)
+        selected_policy = draft.payload.get("reviewPolicy", {"requiredIndependentReviewers": 3, "strictMinimumScore": 8.5})
+        try:
+            if not isinstance(selected_policy, dict):
+                raise ValueError("selected reviewPolicy must be an object")
+            required_count = selected_policy.get("requiredIndependentReviewers", 3)
+            minimum = selected_policy.get("strictMinimumScore", 8.5)
+            diversity = selected_policy.get("distinctModelRoutesRequired", False)
+            maximum = selected_policy.get("scoreScaleMaximum", 10)
+            if type(diversity) is not bool:
+                raise ValueError("selected diversity policy must be boolean")
+            if type(required_count) is not int or required_count < 1:
+                raise ValueError("selected reviewer count must be positive")
+            if required_count != 3 or minimum != 8.5 or maximum != 10:
+                if not isinstance(selected_policy.get("authoritySource"), str) or not selected_policy["authoritySource"].strip():
+                    raise ValueError("nondefault review policy requires recorded user authority")
+            scope_delivery = None
+            if required_reviews and draft.payload.get("reviewScope", "package") != "artifact":
+                scope_delivery = derive_delivery(selection, delivery_manifest, verified_index)
+            # reviewRounds is the active selection plus its explicit history,
+            # not a bag of favorable votes. Failed current rounds still select
+            # a subject and cannot disappear behind an older eligible round.
+            round_reader = Reader(root)
+            rounds_by_id = {}
+            for ref in declared_rounds:
+                if not isinstance(ref, dict) or quorum_index.get(ref.get("path")) != ref.get("sha256"):
+                    raise ValueError("review round missing or not current inventory bytes")
+                record = round_reader.read(ref, "selected review round", json_object=True)
+                round_id = record.get("roundId")
+                if not isinstance(round_id, str) or not round_id.strip() or round_id in rounds_by_id:
+                    raise ValueError("review round IDs must be nonempty and unique")
+                subjects = [item for item in record.get("bindings", []) if item.get("id") == "subject"]
+                if len(subjects) != 1:
+                    raise ValueError("review round needs exactly one subject binding")
+                subject_key = ((root / subjects[0]["path"]).resolve(), record.get("gateAndScope"))
+                supersedes = record.get("supersedesRoundId")
+                if supersedes is not None and (not isinstance(supersedes, str) or not supersedes.strip() or supersedes == round_id):
+                    raise ValueError("invalid review round supersession")
+                rounds_by_id[round_id] = (ref, record, subject_key)
+            superseded = set()
+            for round_id, (_, record, subject_key) in rounds_by_id.items():
+                previous = record.get("supersedesRoundId")
+                if previous in rounds_by_id:
+                    if rounds_by_id[previous][2] != subject_key:
+                        raise ValueError("review round cannot supersede another subject or scope")
+                    superseded.add(previous)
+                visited = {round_id}
+                while previous in rounds_by_id:
+                    if previous in visited:
+                        raise ValueError("cyclic review round supersession")
+                    visited.add(previous)
+                    previous = rounds_by_id[previous][1].get("supersedesRoundId")
+            round_reader.recheck()
+            for subject in required_reviews:
+                expected_scope = "master" if subject.get("gate") == "identity" else "complete-action" if subject.get("gate") in {"action", "motion"} or scope_delivery else "scoped-static"
+                subject_key = ((root / subject["artifactPath"]).resolve(), expected_scope)
+                current = [(ref, record) for round_id, (ref, record, key) in rounds_by_id.items()
+                           if key == subject_key and round_id not in superseded]
+                matching = []
+                if len(current) > 1:
+                    quorum_ok = False
+                    quorum_issues.append("REVIEW_QUORUM_AMBIGUOUS:" + str(subject.get("artifactPath")))
+                for ref, record in current if len(current) == 1 else []:
+                    actions = None
+                    delivery_sha = None
+                    if scope_delivery and subject.get("gate") != "identity":
+                        delivery_sha = scope_delivery["deliverySha256"]
+                        passes = [item for item in draft.payload.get("internalVisualPasses", [])
+                                  if item.get("artifactPath") == subject.get("artifactPath") and item.get("gate") == subject.get("gate")]
+                        actions = sorted(set.intersection(*(set(item.get("coveredActionIds", [])) for item in passes))) if passes else []
+                    report = check_bound_round(root / ref["path"], root,
+                        subject_path=root / subject["artifactPath"], subject_sha256=subject["artifactSha256"],
+                        gate=subject["gate"], required_reviewers=required_count, strict_minimum=minimum,
+                        distinct_model_routes_required=diversity, score_scale_maximum=maximum,
+                        delivery_sha256=delivery_sha, action_ids=actions)
+                    report.update(roundId=record["roundId"], roundPath=ref["path"])
+                    quorum_reports.append(report)
+                    # All evidence must equal the held, individually valid input
+                    # inventory. Never readmit ambiguous or invalid declarations.
+                    if report["reviewRecordsEligible"] and all(quorum_index.get(path) == digest for path, digest in report["verifiedFiles"].items()):
+                        matching.append(report)
+                if not matching:
+                    quorum_ok = False
+                    quorum_issues.append("CURRENT_REVIEW_QUORUM_REQUIRED:" + str(subject.get("artifactPath")))
+        except (ValueError, OSError, TypeError, AttributeError, KeyError) as error:
+            quorum_ok = False
+            quorum_issues.append("REVIEW_QUORUM_INVALID:" + str(error))
+        maturity = evaluate_maturity(evaluator_input, review_quorum_verified=quorum_ok)
         combined_blockers = set(maturity["blockers"])
         combined_blockers.update(blockers)
+        combined_blockers.update(quorum_issues)
         final_summary = (
             not combined_blockers
             and maturity["maturity"] == "release-candidate"
@@ -1517,6 +1644,13 @@ def _build_run_summary_locked(
             "maturity": maturity["maturity"],
             "technicalStatus": maturity["technicalStatus"],
             "visualStatus": maturity["visualStatus"],
+            "scopedVisualStatus": maturity["scopedVisualStatus"],
+            "pairEvidenceStatus": maturity.get("pairEvidenceStatus", "not-reviewed"),
+            "scopedPairEvidenceStatus": maturity.get("scopedPairEvidenceStatus", "not-reviewed"),
+            "reviewQuorumStatus": maturity.get("reviewQuorumStatus", "incomplete"),
+            "reviewQuorumReports": quorum_reports,
+            "selectedDelivery": maturity["selectedDelivery"],
+            "missingActionReviews": maturity["missingActionReviews"],
             "packageStatus": maturity["packageStatus"],
             "runtimeStatus": maturity["runtimeStatus"],
             "installedStatus": maturity["installedStatus"],
@@ -1524,9 +1658,11 @@ def _build_run_summary_locked(
             "internalVisualPasses": maturity["internalVisualPasses"],
             "userAcceptance": maturity["userAcceptance"],
             "authorities": maturity["authorities"],
-            "releaseAuthority": maturity["releaseAuthority"],
+            "releaseAuthority": maturity["releaseAuthority"] and not combined_blockers,
             "verifiedArtifacts": verified_artifacts,
             "unverifiedChecks": maturity["unverifiedChecks"],
+            "unresolvedItems": maturity["unresolvedItems"],
+            "soakEvidence": maturity["soakEvidence"],
             "localState": rendered_state,
             "inventory": inventory,
             "blockers": sorted(combined_blockers),

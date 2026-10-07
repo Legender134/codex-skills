@@ -21,13 +21,32 @@ from unittest.mock import patch
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_ROOT / "scripts"))
 
-from contracts import evaluate_maturity, validate_action_contract, validate_behavior_contract
+from contracts import evaluate_maturity as evaluate_maturity_core, validate_action_contract, validate_behavior_contract
+from quorum_fixtures import write_quorum_fixture
 import make_run_summary
 from make_run_summary import InputError, _hash_regular_file, build_run_summary
+from delivery_review import derive_delivery
 
 
 HASH_A = "a" * 64
 HASH_B = "b" * 64
+
+
+def evaluate_maturity(run):
+    """Unit fixtures assume an independently verified quorum, like verified hashes.
+
+    Public summary integration tests below create actual synthetic bound rounds;
+    the missing/forged-quorum regression directly exercises the safe default.
+    """
+    return evaluate_maturity_core(run, review_quorum_verified=True)
+
+
+def delivery_context() -> dict[str, object]:
+    return {
+        "selectedDelivery": {"manifestPath": "package/pet.json", "manifestSha256": "f" * 64},
+        "_deliveryManifest": {"spriteVersionNumber": 3, "spritesheetPath": "spritesheet.webp",
+                              "actions": {"idle": {"frameCount": 1}}},
+    }
 
 
 def issue_codes(issues: list[object]) -> set[str]:
@@ -90,18 +109,27 @@ def installation_evidence(package_sha: str = HASH_A) -> list[dict[str, object]]:
     ]
 
 
+def soak_evidence(package_sha: str = HASH_A) -> list[dict[str, object]]:
+    return [{"status": "pass", "packageSha256": package_sha,
+             "evidencePath": "evidence/soak.json", "evidenceSha256": "0" * 64,
+             "requiredMinutes": 30, "observedMinutes": 30}]
+
+
 def verified_artifact_context(package_sha: str = HASH_A) -> dict[str, str]:
     return {
         "package.bin": package_sha,
         "evidence/registry.json": HASH_B,
         "evidence/catalog.json": "c" * 64,
         "evidence/installation.json": "d" * 64,
+        "evidence/soak.json": "0" * 64,
         "qa/preview.webp": "e" * 64,
+        "package/pet.json": "f" * 64,
+        "package/spritesheet.webp": "a" * 64,
     }
 
 
 def internal_visual_passes() -> list[dict[str, object]]:
-    return [
+    records = [
         {
             "verdictId": "builder-visual-1",
             "artifactPath": "qa/preview.webp",
@@ -121,6 +149,11 @@ def internal_visual_passes() -> list[dict[str, object]]:
             "reviewSequence": 2,
         },
     ]
+    context = delivery_context()
+    delivery = derive_delivery(context["selectedDelivery"], context["_deliveryManifest"],
+                               verified_artifact_context())
+    return [dict(record, deliverySha256=delivery["deliverySha256"], coveredActionIds=["idle"])
+            for record in records]
 
 
 def required_visual_reviews() -> list[dict[str, str]]:
@@ -132,16 +165,20 @@ def required_visual_reviews() -> list[dict[str, str]]:
 
 
 def write_bound_evidence(
-    root: Path, package_sha: str, *, include_installation: bool = False
+    root: Path, package_sha: str, *, include_installation: bool = False,
+    motion_mode: str = "direct-continuous-video-observation"
 ) -> dict[str, object]:
     """Create inventory-backed evidence records for an end-to-end run test."""
     payloads = {
         "evidence/registry.json": b"Registry evidence\n",
         "evidence/catalog.json": b"Catalog evidence\n",
         "qa/preview.webp": b"synthetic reviewed subject\n",
+        "package/pet.json": json.dumps(delivery_context()["_deliveryManifest"]).encode("utf-8"),
+        "package/spritesheet.webp": b"synthetic package asset for hash-binding test\n",
     }
     if include_installation:
         payloads["evidence/installation.json"] = b"installation evidence\n"
+        payloads["evidence/soak.json"] = b"synthetic soak observation fixture, not real playback\n"
     hashes: dict[str, str] = {}
     for relative, contents in payloads.items():
         path = root / Path(relative)
@@ -154,6 +191,8 @@ def write_bound_evidence(
         for relative, digest in sorted(hashes.items())
     )
     result: dict[str, object] = {
+        "selectedDelivery": {"manifestPath": "package/pet.json",
+                             "manifestSha256": hashes["package/pet.json"]},
         "requiredVisualReviews": [dict(required_visual_reviews()[0],
                                        artifactSha256=hashes["qa/preview.webp"])],
         "internalVisualPasses": [dict(record, artifactSha256=hashes["qa/preview.webp"])
@@ -175,7 +214,18 @@ def write_bound_evidence(
         "verifiedArtifacts": verified,
         "paths": ["package.bin", *sorted(hashes)],
     }
+    delivery = derive_delivery(result["selectedDelivery"], delivery_context()["_deliveryManifest"], hashes)
+    for record in result["internalVisualPasses"]:
+        record["deliverySha256"] = delivery["deliverySha256"]
+    _, round_ref, round_files = write_quorum_fixture(root, "summary", root / "qa/preview.webp",
+        gate="motion", delivery=delivery["deliverySha256"], actions=delivery["actionIds"],
+        motion_mode=motion_mode)
+    result["reviewRounds"] = [round_ref]
+    result["verifiedArtifacts"].extend({"path": path, "expectedSha256": digest} for path, digest in round_files.items())
+    result["paths"].extend(sorted(round_files))
     if include_installation:
+        result["soakEvidence"] = [dict(soak_evidence(package_sha)[0],
+                                      evidenceSha256=hashes["evidence/soak.json"])]
         result["installationEvidence"] = [
             {
                 "kind": "installation",
@@ -379,9 +429,24 @@ class BehaviorContractTest(unittest.TestCase):
 
 
 class MaturityTest(unittest.TestCase):
+    def test_default_missing_quorum_cannot_be_forged_in_run_fields(self):
+        run = {"formalGates": "pass", **delivery_context(),
+               "requiredVisualReviews": required_visual_reviews(),
+               "internalVisualPasses": internal_visual_passes(),
+               "verifiedArtifactIndex": verified_artifact_context(),
+               "runtimeEvidence": runtime_evidence(), "review_quorum_verified": True,
+               "reviewQuorumStatus": "verified-records", "identityGateStatus": "identity-selected"}
+        result = evaluate_maturity_core(run)
+        self.assertEqual(result["pairEvidenceStatus"], "pass")
+        self.assertEqual(result["visualStatus"], "not-reviewed")
+        self.assertEqual(result["runtimeStatus"], "unverified")
+        self.assertEqual(result["maturity"], "identity-candidate")
+        self.assertFalse(result["releaseAuthority"])
+
     def test_visual_pass_requires_declared_scope_and_ordered_pairs_without_user_acceptance(self) -> None:
         base = {
             "formalGates": "pass",
+            **delivery_context(),
             "requiredVisualReviews": required_visual_reviews(),
             "internalVisualPasses": internal_visual_passes(),
             "verifiedArtifactIndex": verified_artifact_context(),
@@ -449,6 +514,7 @@ class MaturityTest(unittest.TestCase):
     def test_schema_or_package_pass_cannot_imply_runtime(self) -> None:
         result = evaluate_maturity(
             {"formalGates": "pass", "packageStatus": "pass", "runtimeEvidence": [],
+             **delivery_context(),
              "requiredVisualReviews": required_visual_reviews(),
              "internalVisualPasses": internal_visual_passes(),
              "verifiedArtifactIndex": verified_artifact_context()}
@@ -462,6 +528,7 @@ class MaturityTest(unittest.TestCase):
         runtime_result = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": internal_visual_passes(),
                 "runtimeEvidence": runtime,
@@ -475,6 +542,7 @@ class MaturityTest(unittest.TestCase):
         short_soak = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": internal_visual_passes(),
                 "runtimeEvidence": runtime,
@@ -491,6 +559,7 @@ class MaturityTest(unittest.TestCase):
         release = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": internal_visual_passes(),
                 "runtimeEvidence": runtime,
@@ -499,6 +568,7 @@ class MaturityTest(unittest.TestCase):
                 "requiredSoakMinutes": 30,
                 "observedSoakMinutes": 30,
                 "soakVerdict": "pass",
+                "soakEvidence": soak_evidence(),
                 "integrationAuthority": True,
                 "publicationAuthority": True,
                 "commitAuthority": False,
@@ -574,6 +644,7 @@ class MaturityTest(unittest.TestCase):
         complete = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": internal_visual_passes(),
                 "userAcceptance": [acceptance],
@@ -588,6 +659,7 @@ class MaturityTest(unittest.TestCase):
         incomplete = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": internal_visual_passes()[:1],
                 "userAcceptance": [acceptance],
@@ -607,6 +679,7 @@ class MaturityTest(unittest.TestCase):
         reversed_result = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": reversed_order,
                 "userAcceptance": [acceptance],
@@ -625,6 +698,7 @@ class MaturityTest(unittest.TestCase):
         early_result = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": late_independent,
                 "userAcceptance": [early_acceptance],
@@ -683,6 +757,7 @@ class MaturityTest(unittest.TestCase):
     def test_result_does_not_share_input_acceptance_or_evidence_containers(self) -> None:
         run = {
             "formalGates": "pass",
+            **delivery_context(),
             "requiredVisualReviews": required_visual_reviews(),
             "runtimeEvidence": runtime_evidence(),
             "verifiedArtifactIndex": verified_artifact_context(),
@@ -757,6 +832,7 @@ class MaturityTest(unittest.TestCase):
         result = evaluate_maturity(
             {
                 "formalGates": "pass",
+                **delivery_context(),
                 "requiredVisualReviews": required_visual_reviews(),
                 "internalVisualPasses": internal_visual_passes(),
                 "runtimeEvidence": evidence,
@@ -798,12 +874,14 @@ class RunSummaryTest(unittest.TestCase):
         draft["localState"]["keep"] = ["run-summary.json", "artifact.bin"]  # type: ignore[index]
         return draft
 
-    def _write_release_ready_draft(self, root: Path) -> Path:
+    def _write_release_ready_draft(self, root: Path, *,
+                                   motion_mode: str = "direct-continuous-video-observation") -> Path:
         """Create the smallest fully evidenced run needed for an exit-zero probe."""
         package = root / "package.bin"
         package.write_bytes(b"release package")
         package_sha = hashlib.sha256(package.read_bytes()).hexdigest()
-        bound = write_bound_evidence(root, package_sha, include_installation=True)
+        bound = write_bound_evidence(root, package_sha, include_installation=True,
+                                     motion_mode=motion_mode)
         draft = draft_summary()
         draft.update(
             {
@@ -834,6 +912,157 @@ class RunSummaryTest(unittest.TestCase):
             )
             + "\n"
         ).encode("utf-8")
+
+    def test_declared_required_gaps_survive_actual_summary_without_erasing_visual_pass(self) -> None:
+        cases = [
+            (["final DPI has not been observed"], "long-use-candidate", None),
+            ([{"id": "native-dpi-final", "required": True, "status": "unverified",
+               "scope": "final-runtime", "reason": "final DPI has not been observed"}],
+             "production-frames", "unverified"),
+            ([{"description": "interruption not observed", "required": True,
+               "scope": "behavior"}], "installed-test", None),
+        ]
+        for gaps, expected_maturity, runtime in cases:
+            with self.subTest(gaps=gaps), tempfile.TemporaryDirectory() as raw:
+                root = Path(raw)
+                self._write_release_ready_draft(root)
+                path = root / "run-summary.json"
+                draft = json.loads(path.read_text(encoding="utf-8"))
+                draft["unresolvedItems"] = gaps
+                write_json(path, draft)
+                summary = build_run_summary(root)
+                self.assertEqual(summary["unresolvedItems"], gaps)
+                self.assertEqual(summary["maturity"], expected_maturity)
+                self.assertEqual(summary["visualStatus"], "pass")
+                self.assertNotIn("FORMAL_GATES_REQUIRED_FOR_RUNTIME", summary["blockers"])
+                self.assertFalse(summary["finalSummary"])
+                self.assertFalse(summary["releaseAuthority"])
+                self.assertTrue(any(code.startswith("REQUIRED_UNVERIFIED_")
+                                    for code in summary["blockers"]))
+                if runtime:
+                    self.assertEqual(summary["runtimeStatus"], runtime)
+
+    def test_optional_and_inapplicable_gaps_remain_visible_without_blocking_final(self) -> None:
+        for status in ("unverified", "not-applicable"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as raw:
+                root = Path(raw)
+                self._write_release_ready_draft(root)
+                path = root / "run-summary.json"
+                draft = json.loads(path.read_text(encoding="utf-8"))
+                gaps = [{"description": "optional second display unavailable on this target",
+                         "required": False, "scope": "runtime", "status": status}]
+                draft["unresolvedItems"] = gaps
+                write_json(path, draft)
+                summary = build_run_summary(root)
+                self.assertEqual(summary["unresolvedItems"], gaps)
+                self.assertIn("optional: " + gaps[0]["description"], summary["unverifiedChecks"])
+                self.assertTrue(summary["finalSummary"])
+
+    def test_quorum_cannot_readmit_ambiguous_or_invalid_current_observation_bytes(self) -> None:
+        for filename in ("playback.json", "frame-duration-map.json", "round.json"):
+            for corruption in ("duplicate", "wrong-expected", "invalid-expected"):
+                with self.subTest(filename=filename, corruption=corruption), tempfile.TemporaryDirectory() as raw:
+                    root = Path(raw)
+                    self._write_release_ready_draft(root, motion_mode="complete-timed-sequence-review")
+                    self.assertTrue(build_run_summary(root)["finalSummary"])
+                    path = root / "run-summary.json"
+                    draft = json.loads(path.read_text(encoding="utf-8"))
+                    entry = next(item for item in draft["verifiedArtifacts"]
+                                 if item["path"].endswith("/" + filename))
+                    if corruption == "duplicate":
+                        draft["verifiedArtifacts"].append(deepcopy(entry))
+                    else:
+                        entry["expectedSha256"] = "f" * 64 if corruption == "wrong-expected" else "invalid"
+                    write_json(path, draft)
+                    summary = build_run_summary(root)
+                    self.assertEqual(summary["reviewQuorumStatus"], "incomplete")
+                    self.assertEqual(summary["visualStatus"], "not-reviewed")
+                    self.assertFalse(summary["finalSummary"])
+                    self.assertFalse(summary["releaseAuthority"])
+                    if corruption == "duplicate":
+                        record = next(item for item in summary["verifiedArtifacts"]
+                                      if item["path"] == entry["path"])
+                        self.assertEqual(record["status"], "ambiguous")
+
+    def test_bound_quorum_evidence_needs_no_redundant_full_file_declaration_quota(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            self._write_release_ready_draft(root, motion_mode="complete-timed-sequence-review")
+            path = root / "run-summary.json"
+            draft = json.loads(path.read_text(encoding="utf-8"))
+            draft["verifiedArtifacts"] = [item for item in draft["verifiedArtifacts"]
+                                          if "/quorum-summary/" not in item["path"]]
+            # These files remain individually hash-bound in the current round,
+            # in the same held inventory, and classified; only duplication removed.
+            write_json(path, draft)
+            summary = build_run_summary(root)
+            self.assertEqual(summary["reviewQuorumStatus"], "verified-records")
+            self.assertEqual(summary["visualStatus"], "pass")
+            self.assertTrue(summary["finalSummary"])
+
+    def test_invalid_gap_classification_cannot_become_automatic_not_applicable(self) -> None:
+        cases = [
+            {"description": "unknown DPI", "required": True, "scope": "runtime",
+             "status": "not-applicable"},
+            {"description": "unknown DPI", "required": "false", "scope": "runtime"},
+            {"description": "unknown DPI", "required": False, "scope": "unknown"},
+        ]
+        for item in cases:
+            with self.subTest(item=item), tempfile.TemporaryDirectory() as raw:
+                root = Path(raw)
+                self._write_release_ready_draft(root)
+                path = root / "run-summary.json"
+                draft = json.loads(path.read_text(encoding="utf-8"))
+                draft["unresolvedItems"] = [item]
+                write_json(path, draft)
+                summary = build_run_summary(root)
+                self.assertEqual(summary["unresolvedItems"], [item])
+                self.assertIn("UNRESOLVED_ITEMS_INVALID", summary["blockers"])
+                self.assertEqual(summary["visualStatus"], "pass")
+                self.assertFalse(summary["finalSummary"])
+
+    def test_soak_pass_requires_current_file_package_and_duration_binding(self) -> None:
+        corruptions = {
+            "missing": lambda draft, root: draft.update(soakEvidence=[]),
+            "unbound": lambda draft, root: draft["soakEvidence"][0].update(evidenceSha256="f" * 64),
+            "stale-package": lambda draft, root: draft["soakEvidence"][0].update(packageSha256="f" * 64),
+            "wrong-duration": lambda draft, root: draft["soakEvidence"][0].update(observedMinutes=29),
+            "changed-file": lambda draft, root: (root / draft["soakEvidence"][0]["evidencePath"]).write_bytes(b"changed"),
+        }
+        for name, corrupt in corruptions.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as raw:
+                root = Path(raw)
+                self._write_release_ready_draft(root)
+                path = root / "run-summary.json"
+                draft = json.loads(path.read_text(encoding="utf-8"))
+                corrupt(draft, root)
+                write_json(path, draft)
+                summary = build_run_summary(root)
+                self.assertIn("SOAK_OBSERVATION_EVIDENCE_REQUIRED", summary["blockers"])
+                self.assertEqual(summary["visualStatus"], "pass")
+                if name == "changed-file":
+                    self.assertEqual(summary["runtimeStatus"], "pass")
+                    self.assertEqual(summary["reviewQuorumStatus"], "verified-records")
+                    self.assertEqual(summary["maturity"], "installed-test")
+                    self.assertIn("VERIFIED_ARTIFACT_HASH_MISMATCH", summary["blockers"])
+                self.assertFalse(summary["finalSummary"])
+                self.assertFalse(summary["releaseAuthority"])
+
+    def test_resolving_gap_preserves_art_and_promotes_only_current_evidenced_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            package = self._write_release_ready_draft(root)
+            before = package.read_bytes()
+            path = root / "run-summary.json"
+            draft = json.loads(path.read_text(encoding="utf-8"))
+            draft["unresolvedItems"] = ["final DPI unverified"]
+            write_json(path, draft)
+            self.assertFalse(build_run_summary(root)["finalSummary"])
+            # Fixture removal exercises aggregation only, not a real DPI review.
+            draft["unresolvedItems"] = []
+            write_json(path, draft)
+            self.assertTrue(build_run_summary(root)["finalSummary"])
+            self.assertEqual(package.read_bytes(), before)
 
     def test_inventory_hashes_every_regular_file_without_mutation(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -3233,8 +3462,8 @@ class RunSummaryTest(unittest.TestCase):
             self.assertTrue(rendered["finalSummary"])
             self.assertEqual(rendered["maturity"], "release-candidate")
 
-    def test_invalid_verified_artifact_declaration_invalidates_the_entire_context(self) -> None:
-        """One bad declaration must not leave enough trusted hashes to release."""
+    def test_invalid_artifact_declarations_block_release_but_only_invalidate_dependent_gates(self) -> None:
+        """Keep verified unrelated claims; never release with an invalid declaration."""
         cases = {
             "valid-then-duplicate": lambda root, draft: draft["verifiedArtifacts"].append(  # type: ignore[index]
                 deepcopy(draft["verifiedArtifacts"][0])  # type: ignore[index]
@@ -3286,9 +3515,15 @@ class RunSummaryTest(unittest.TestCase):
 
                 summary = build_run_summary(root)
 
-                self.assertEqual(summary["runtimeStatus"], "unverified")
-                self.assertEqual(summary["installedStatus"], "unverified")
-                self.assertNotEqual(summary["maturity"], "release-candidate")
+                if label in {"malformed", "traversal", "missing"}:
+                    self.assertEqual(summary["runtimeStatus"], "pass")
+                    self.assertEqual(summary["installedStatus"], "pass")
+                    self.assertEqual(summary["visualStatus"], "pass")
+                else:
+                    self.assertEqual(summary["runtimeStatus"], "unverified")
+                    self.assertEqual(summary["installedStatus"], "unverified")
+                    self.assertNotEqual(summary["maturity"], "release-candidate")
+                self.assertTrue(summary["blockers"])
                 self.assertFalse(summary["releaseAuthority"])
                 self.assertFalse(summary["finalSummary"])
 
