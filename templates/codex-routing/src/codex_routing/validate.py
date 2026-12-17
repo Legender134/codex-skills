@@ -16,14 +16,15 @@ from codex_routing.templates import load_template
 
 _REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 _EXPECTED_TEMPLATE_DIGESTS: dict[str, str] = {
-    "agents/routine_worker.toml": "ee86070c8eeb81ca1717d55d0ead34798bb9bc7a589d116c2b1ebe46db35b649",
-    "agents/critical_reviewer.toml": "6d6bf39a7e78acfba561c3129e65c99e57f6fa2606b611832bb8e28995286cc1",
-    "agents/explorer.toml": "a8fe17f5a6abf1a00759dd5acde42325a4a9be789a634ac111bbadf8faa9df65",
-    "agents/reviewer.toml": "099c1a939c4a3b3ea52e06e608e30ca686a70ef2c5bbb0018b9375e95ea952f6",
-    "agents/scout.toml": "d27886421d013aeffdc7f7598e6a8ebc6ca960cd916e5b6ce822af71d056018b",
-    "agents/worker.toml": "2d33096f133b5052ddad396136238f8bf0fc2eaf274256b82340badc930b98f0",
-    "global/windows-AGENTS.md": "ea4fb233571cf7f442ca0b777deced0afe52e0903c5b79555ec3dbce8f70a59d",
-    "global/wsl-AGENTS.md": "d3d65891f4d57989a9c2aea476239915863e05550f8055b2f21846d08ecff2ab",
+    "agents/routine_worker.toml": "681ed939cd6f3373741161ac0e480fd6c6ccc1985e2d8fb5fa6ad430a6fa791a",
+    "agents/critical_reviewer.toml": "8a88c98f269c37f8447fc2eec3c37468ee1e4d7ef8292c0ee6d665998c9d37ad",
+    "agents/doc_writer.toml": "aac5a88a4344bfdb616b93bad42456c1a4f616fcbe54ef3c5610d2d0f4960982",
+    "agents/explorer.toml": "6cc417fc8d4645a6e3b5b74cc5c6d512c288d7a2c3e2c34faecbc7e7c5c1a612",
+    "agents/reviewer.toml": "e6d2b4cd02ab1873a918e088fd539d20bd60b5ca8961ad8252bca41321e176b3",
+    "agents/scout.toml": "027625ed1bfeb16e23b9ee37686d07b3c77d7f9cae35356637bb3861a14747fb",
+    "agents/worker.toml": "bfe7fff3166867ac9618daa6b895dcd43182afa8d844c50cc1932dc05e7356df",
+    "global/windows-AGENTS.md": "ce188c99c3a17bf596539d4646f525ad2eee8e33cd1e2b588483535c45a9b153",
+    "global/wsl-AGENTS.md": "7033ed48385f4b6a38875abd0ef5f04d86c2cf7de943046a17519e3f80dcfc34",
 }
 _EXPECTED_DIRECTORIES = {"", "agents", "global"}
 

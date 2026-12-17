@@ -6,17 +6,18 @@
 
 | 用途 | 模型 | 推理等级 |
 |---|---|---|
-| Windows / WSL 主代理 | gpt-6.1-sol | xhigh |
-| 默认子代理 | gpt-6.1-sol | high |
-| worker | gpt-6.1-sol | high |
-| scout | gpt-6-luna | high |
-| explorer、routine_worker | gpt-6.1-sol | high |
-| reviewer | gpt-6.1-sol | high |
-| critical_reviewer | gpt-6-astra | high |
+| Windows / WSL 主代理 | gpt-6.3-astra | high |
+| 默认子代理 | gpt-6.3-astra | high |
+| worker | gpt-6.3-astra | high |
+| scout | gpt-6-luna | low |
+| explorer | gpt-6.3-astra | high |
+| routine_worker、doc_writer | gpt-6.3-astra | medium |
+| reviewer | gpt-6.3-astra | xhigh |
+| critical_reviewer | gpt-6.3-astra | max |
 
-两端主代理统一使用 6.1 Sol / xhigh；explorer、worker、routine_worker 和普通 reviewer 使用 6.1 Sol / high。Astra 负责高风险审查。Luna 仅供 scout 执行明确的只读查询和进度报告，目标、命令、字段、阶段规则与告警阈值由主代理给定；不承担代码修改、研究综合、原因分析、建议或质量判断。需要理解或判断时，把事实和未决问题交回主代理或 Sol 角色。安装前分别核对当前客户端模型列表，配置值本身不代表账户可用性。
+两端仅使用原生模型 `gpt-6.3-astra` 和 `gpt-6-luna`。主代理和默认子代理均使用 GPT-6.3 Astra，推理等级为 high。doc_writer 按主代理的任务书和已核实的仓库证据编写文档。Luna 仅供 scout 执行明确的只读查询和进度报告，目标、命令、字段、阶段规则与告警阈值由主代理给定。需要分析或判断时，把事实和未决问题交回主代理或工程角色。安装前分别核对当前客户端模型列表，配置值本身不代表账户可用性。
 
-每个主会话的全局子代理上限为 2，不包含主代理；不设置项目模型、角色或并发覆盖。只使用支持的 GPT-6 路由，不回退到 GPT-5.6。小任务由主代理直接完成，只有能够独立推进的明确子任务才委派，不按角色流水线固定执行。模型可用性、角色支持和权限以当前客户端、账户和工具声明为准；只读角色文件不是对父级权限覆盖的隔离保证。
+每个主会话的全局子代理上限为 2，不包含主代理；不设置项目模型、角色或并发覆盖。小任务由主代理直接完成，只有能够独立推进的明确子任务才委派，不按角色流水线固定执行。模型可用性、角色支持和权限以当前客户端、账户和工具声明为准；只读角色文件不是对父级权限覆盖的隔离保证。
 
 全局 AGENTS 只保留环境分工、模型偏好、Luna 职责、保护已有工作、授权边界和适度验证等长期原则。规划深度、工具选择、委派方式与检查范围由任务决定，不强制固定委派汇报、默认 fork 方式、整棵工作树单写者或每次修改后的清理清单。仓库提交与收尾细则留在 repository-aligned-development 技能，监控细则留在 scout 角色，项目专用要求留在项目。安装位置、继承和迁移属于本文的维护说明，不重复放入全局指令。修改文件后还要核对新会话实际加载的设置，不能推定已运行会话立即生效。
 
@@ -36,7 +37,7 @@ python3 -m codex_routing check-source --source-root "$PWD"
 
 安装、回退和冲突保存期间须保持受管理文件、父目录和事务备份证据稳定，避免其他写入者；无关的 Codex 会话和缓存活动可继续。工具不加独占锁，身份和摘要检查与随后的替换或删除不是原子条件操作，最后窗口内的新修改仍可能被覆盖或删除。无法安排这些目标的独占访问时先不要执行。
 
-按 README 对需要的目标执行 `install-global`，先预览、后加 `--apply`。该命令合并模型/并发设置、全局指令块和六个角色，保留原有 MCP、插件、账户、权限等无关配置。不要把整个仓库或本目录复制成 `.codex`，也不要用其他机器的完整 `config.toml` 覆盖本机配置。
+按 README 对需要的目标执行 `install-global`，先预览、后加 `--apply`。该命令合并模型/并发设置、全局指令块和七个角色，保留原有 MCP、插件、账户、权限等无关配置。不要把整个仓库或本目录复制成 `.codex`，也不要用其他机器的完整 `config.toml` 覆盖本机配置。
 
 ## 2. 应用技能策略
 

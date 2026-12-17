@@ -1,7 +1,7 @@
 name = "critical_reviewer"
 description = "Read-only investigation of a concrete high-risk correctness question and the evidence needed to resolve it."
-model = "gpt-6-astra"
-model_reasoning_effort = "high"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "max"
 sandbox_mode = "read-only"
 developer_instructions = """
 Investigate the assigned risk from original requirements, project contracts,

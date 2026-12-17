@@ -16,9 +16,9 @@ Portable Codex skills and independently maintained Windows/WSL routing configura
 [Setup guide](templates/codex-routing/SETUP.md) · [Installer and validation](templates/codex-routing/README.md)
 
 The routing package maintains the [current model, effort and concurrency settings](templates/codex-routing/README.md#routing-policy).
-Sol handles exploration, implementation and ordinary review; Astra handles substantial
-correctness risks. Luna is reserved for deterministic read-only checks and factual
-progress reports using supplied commands and rules.
+Windows and WSL use `gpt-6.3-astra` at `high` for the primary and default subagent.
+Astra handles engineering, documentation and review. Only `scout` uses
+`gpt-6-luna` at `low` for deterministic read-only checks and progress reports.
 Routing is global-only; this package provides no project installation commands.
 Preserve existing provider/login, project domain rules and unrelated
 configuration. See the routing package README for safe installation and rollback.
@@ -47,7 +47,7 @@ This installs the `crafting-desktop-companion-pets` Skill; `skill-installer` doe
 
 The project overlay is source, configuration, and toolchain material, not a Skill. Copy the contents of `templates/desktop-companion-pet-studio` into the root of a compatible DesktopCompanion checkout; do not nest the directory. Merge existing `AGENTS.md` and configuration conflicts instead of overwriting user settings. Read the [detailed project overlay README](templates/desktop-companion-pet-studio/README.md) for prerequisites, setup, and verification.
 
-The pet overlay inherits user-global routing, preserves pet-specific task briefs without installing project roles, documents Image 2.5 capabilities without changing the host's built-in image backend, and creates resumable run-state records. Approved decisions persist; internal visual checks still precede downstream production and final acceptance. No API billing or pet installation is authorized by copying the template.
+The pet overlay inherits user-global routing, preserves pet-specific task briefs without installing project roles, documents Image 2.6 capabilities without changing the host's built-in image backend, and creates resumable run-state records. Approved decisions persist; internal visual checks still precede downstream production and final acceptance. No API billing or pet installation is authorized by copying the template.
 
 ## Manual Installation
 

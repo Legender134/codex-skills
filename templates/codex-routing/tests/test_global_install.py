@@ -24,7 +24,7 @@ from codex_routing.managed_files import (
 
 
 SOURCE_ROOT = Path(__file__).resolve().parents[1]
-ROLE_NAMES = ("scout", "explorer", "worker", "reviewer", "routine_worker", "critical_reviewer")
+ROLE_NAMES = ("scout", "explorer", "worker", "reviewer", "routine_worker", "doc_writer", "critical_reviewer")
 
 
 class NativeWindowsTargetTests(unittest.TestCase):
@@ -154,15 +154,15 @@ class GlobalInstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             home = self.make_home(raw, target="windows")
             (home / "config.toml").write_text(
-                'model = "gpt-6-sol"\n[mcp_servers.keep]\ncommand = "keep"\n',
+                'model = "gpt-6-luna"\n[mcp_servers.keep]\ncommand = "keep"\n',
                 encoding="utf-8",
             )
 
             plan = plan_global_install(home, "windows", SOURCE_ROOT)
             config = tomllib.loads(plan.config_after.decode("utf-8"))
 
-            self.assertEqual(config["model"], "gpt-6.1-sol")
-            self.assertEqual(config["model_reasoning_effort"], "xhigh")
+            self.assertEqual(config["model"], "gpt-6.3-astra")
+            self.assertEqual(config["model_reasoning_effort"], "high")
             self.assertEqual(config["agents"]["max_concurrent_threads_per_session"], 2)
             self.assertEqual(config["mcp_servers"]["keep"]["command"], "keep")
             self.assertFalse(plan.applied)
@@ -321,7 +321,7 @@ class GlobalInstallTests(unittest.TestCase):
 
         self.assertEqual(roots, (Path("/mnt/c"),))
 
-    def test_wsl_plan_has_sol_primary_and_workers_with_exact_role_templates(
+    def test_wsl_plan_has_astra_primary_and_workers_with_exact_role_templates(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -335,11 +335,11 @@ class GlobalInstallTests(unittest.TestCase):
                 if update.path.parent == home / "agents"
             }
 
-            self.assertEqual(config["model"], "gpt-6.1-sol")
-            self.assertEqual(config["model_reasoning_effort"], "xhigh")
+            self.assertEqual(config["model"], "gpt-6.3-astra")
+            self.assertEqual(config["model_reasoning_effort"], "high")
             self.assertEqual(config["agents"]["max_concurrent_threads_per_session"], 2)
             self.assertEqual(
-                config["agents"]["default_subagent_model"], "gpt-6.1-sol"
+                config["agents"]["default_subagent_model"], "gpt-6.3-astra"
             )
             self.assertEqual(
                 config["agents"]["default_subagent_reasoning_effort"], "high"
@@ -357,11 +357,11 @@ class GlobalInstallTests(unittest.TestCase):
             worker = tomllib.loads(role_updates["worker.toml"].decode("utf-8"))
             self.assertEqual(
                 (scout["model"], scout["model_reasoning_effort"]),
-                ("gpt-6-luna", "high"),
+                ("gpt-6-luna", "low"),
             )
             self.assertEqual(
                 (worker["model"], worker["model_reasoning_effort"]),
-                ("gpt-6.1-sol", "high"),
+                ("gpt-6.3-astra", "high"),
             )
 
     def test_global_agents_managed_block_preserves_foreign_text_and_crlf(self) -> None:
@@ -560,7 +560,7 @@ class GlobalInstallTests(unittest.TestCase):
             install_global(home, "wsl", SOURCE_ROOT, apply=True)
             config = home / "config.toml"
             foreign = config.read_bytes().replace(
-                b'model = "gpt-6.1-sol"', b'model = "foreign-model"'
+                b'model = "gpt-6.3-astra"', b'model = "foreign-model"'
             )
 
             def mutate_before_transaction(*args, **kwargs):
@@ -634,11 +634,11 @@ class GlobalInstallTests(unittest.TestCase):
             self.assertEqual(
                 report.owned_values,
                 (
-                    ("model", "gpt-6.1-sol"),
-                    ("model_reasoning_effort", "xhigh"),
+                    ("model", "gpt-6.3-astra"),
+                    ("model_reasoning_effort", "high"),
                     ("agents.enabled", True),
                     ("agents.max_concurrent_threads_per_session", 2),
-                    ("agents.default_subagent_model", "gpt-6.1-sol"),
+                    ("agents.default_subagent_model", "gpt-6.3-astra"),
                     ("agents.default_subagent_reasoning_effort", "high"),
                     ("agents.interrupt_message", True),
                 ),
@@ -894,7 +894,7 @@ class GlobalInstallTests(unittest.TestCase):
             config_path = home / "config.toml"
             config_path.write_text(
                 config_path.read_text(encoding="utf-8").replace(
-                    'model = "gpt-6.1-sol"',
+                    'model = "gpt-6.3-astra"',
                     'model = "secret-token-value"',
                 ),
                 encoding="utf-8",

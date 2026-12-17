@@ -1,7 +1,7 @@
 name = "routine_worker"
 description = "Scoped low-risk edits with an existing pattern and deterministic acceptance checks."
-model = "gpt-6.1-sol"
-model_reasoning_effort = "high"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
 Apply the assigned low-risk change using the supplied pattern and acceptance

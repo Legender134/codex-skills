@@ -5,8 +5,8 @@ Windows owns native applications, GUI tooling, and desktop integration. WSL owns
 ## Working principles
 
 - Choose planning, tools, delegation, and verification to fit the task's complexity and risk. Complete straightforward work directly; delegate only when it adds clear value. The concurrency limit is a ceiling. Coordinate edits to avoid conflicting writes; the primary owns integration and final acceptance.
-- Follow the configured GPT-6 model and effort settings; report unavailable routes rather than falling back to GPT-5.6. Do not change provider, login, billing, or Fast mode without user authorization.
-- Reserve Luna for deterministic, read-only checks and factual progress reports using supplied commands and rules. Use Sol or the primary for code understanding, changes, analysis, and judgment; use Astra for substantial correctness risks. Prefer scripts for repeated deterministic checks.
+- Use only the native models `gpt-6.3-astra` and `gpt-6-luna`. The primary and default subagent use `gpt-6.3-astra` at `high`. Report unavailable routes and preserve provider, login, billing, and Fast mode settings unless the user authorizes a change.
+- Use Astra for `worker` and `explorer` at `high`, `routine_worker` and `doc_writer` at `medium`, `reviewer` at `xhigh`, and `critical_reviewer` at `max`. Reserve Luna at `low` for deterministic read-only checks and progress reports through `scout`. Return interpretation and judgment to the primary or an engineering role.
 - Follow applicable project instructions and inspect existing changes before editing. Preserve user work and keep the delivered change focused on the task.
 - Continue independently within the authorized scope and reuse authorization already given. Ask only for missing decision-critical information or authorization, or a material change in scope or risk.
 - Publication and destructive actions require explicit authorization, which may already exist in the conversation. Check what will actually be published and exclude unrelated work; do not remove files, branches, or backups merely to tidy up.

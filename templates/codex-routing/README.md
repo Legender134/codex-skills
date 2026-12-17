@@ -8,20 +8,21 @@ This package no longer creates project model, role or concurrency overrides.
 
 | Role | Model | Effort | Access default |
 | --- | --- | --- | --- |
-| Primary (Windows / WSL) | gpt-6.1-sol | xhigh | Inherited |
-| Unspecified child | gpt-6.1-sol | high | Inherited |
-| scout | gpt-6-luna | high | Read-only |
-| explorer | gpt-6.1-sol | high | Read-only |
-| routine_worker | gpt-6.1-sol | high | Workspace-write |
-| worker | gpt-6.1-sol | high | Workspace-write |
-| reviewer | gpt-6.1-sol | high | Read-only |
-| critical_reviewer | gpt-6-astra | high | Read-only |
+| Primary (Windows / WSL) | gpt-6.3-astra | high | Inherited |
+| Unspecified child | gpt-6.3-astra | high | Inherited |
+| scout | gpt-6-luna | low | Read-only |
+| explorer | gpt-6.3-astra | high | Read-only |
+| routine_worker | gpt-6.3-astra | medium | Workspace-write |
+| worker | gpt-6.3-astra | high | Workspace-write |
+| doc_writer | gpt-6.3-astra | medium | Workspace-write |
+| reviewer | gpt-6.3-astra | xhigh | Read-only |
+| critical_reviewer | gpt-6.3-astra | max | Read-only |
 
 Two concurrent children per primary session, excluding the primary; this is a
 ceiling, not a fixed pipeline or a machine-wide pool. Coordinate edits to avoid
 conflicting writes; choose the working arrangement to fit the task.
-Use only supported GPT-6 routes; never fall back to GPT-5.6. Model availability and
-actual effort are verified at runtime, not inferred from a configuration file.
+Use only the native model slugs `gpt-6.3-astra` and `gpt-6-luna`. Verify model
+availability and actual effort at runtime.
 Do not switch provider/login/billing or enable Fast to work around usage limits.
 
 Maintain one reusable global policy per native environment, using its effective
@@ -60,15 +61,11 @@ polling while scout coverage is healthy.
 Before publication, review both the task-baseline diff and everything the target
 remote would receive, including earlier unpushed commits and the actual PR/MR diff.
 
-Both native environments use GPT-6.1 Sol at `xhigh` for the primary. Exploration,
-implementation, routine edits, and ordinary review use GPT-6.1 Sol at `high`.
-Keep Astra for `critical_reviewer`. Luna is reserved for deterministic read-only
-lookups and progress reporting through `scout`, using supplied commands, fields,
-and thresholds. Any need for interpretation, research synthesis, diagnosis,
-recommendations, or quality judgment returns to the primary or a Sol role.
-Verify model availability in each native client before
-installation; the [official model guidance](https://learn.chatgpt.com/docs/models)
-describes the rollout.
+Both native environments default to GPT-6.3 Astra at `high` for the primary
+and unspecified children. Use `doc_writer` for documentation grounded in the
+primary's brief and verified repository evidence. Route interpretation, diagnosis
+and quality judgments from `scout` to the primary or an engineering role.
+Verify model availability in each native client before installation.
 
 ## Instruction scope
 

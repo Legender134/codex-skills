@@ -26,7 +26,7 @@ Check live role availability and effective permissions when delegating; a TOML d
 
 ## Image generation and resuming a pet
 
-Use the host's built-in image generation by default. The installed pet Skill's [execution and model guide](../../skills/crafting-desktop-companion-pets/references/execution-and-models.md) records Image 2.5 Sunburst/Flare API capabilities, size/alpha constraints and reference-preserving iteration. That repository link is for browsing before copying; after installation, read `references/execution-and-models.md` inside the installed Skill.
+Use the host's built-in image generation by default. The installed pet Skill's [execution and model guide](../../skills/crafting-desktop-companion-pets/references/execution-and-models.md) records Image 2.6 Sunburst/Flare API capabilities, size/alpha constraints and reference-preserving iteration. That repository link is for browsing before copying; after installation, read `references/execution-and-models.md` inside the installed Skill.
 
 This overlay does not select the built-in tool's image model, install an API SDK or replace `.system/imagegen`. A host with an older CLI may need a separately authorized update. API generation and its billing require explicit authorization; installing this overlay is not that authorization.
 

@@ -176,7 +176,9 @@ Give three fresh isolated workers only `qa/direction-blind-pairs.png`. Each row 
   --json-out "$RUN_DIR/qa/direction-blind-verdicts.json"
 ```
 
-Apply the hidden answer key only to the consensus verdict:
+Each file must contain exactly one vote for each of `horizontal-1` through `horizontal-7` and `vertical-1` through `vertical-7`. Preserve genuine top-level `reviewer_id`, `run_id` (the individual review invocation), and `source_id` when available. Each supplied identifier must be distinct across reviews. The combiner rejects repeated paths and duplicate JSON content even if formatting or row order changes. If independent reviewers agree on every cell, keep their original evidence and identifiers. Never invent identifiers to make a copy count.
+
+Apply the hidden answer key only after the combiner succeeds:
 
 ```bash
 "$PYTHON" "$SKILL_DIR/scripts/validate_direction_blind_verdicts.py" \

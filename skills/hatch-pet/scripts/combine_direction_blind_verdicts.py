@@ -4,14 +4,45 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
 
+from direction_blind_pairs import index_pairs
 
-def load_pairs(path: str) -> dict[str, dict[str, object]]:
-    payload = json.loads(Path(path).expanduser().resolve().read_text(encoding="utf-8"))
-    return {entry["pair"]: entry for entry in payload.get("pairs", [])}
+
+def load_reviews(paths: list[str]) -> list[dict[str, dict]]:
+    files = set()
+    digests = set()
+    identities = set()
+    reviews = []
+    for name in paths:
+        path = Path(name).expanduser().resolve(strict=True)
+        if path in files:
+            raise ValueError(f"duplicate verdict file: {path}")
+        files.add(path)
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        pairs = index_pairs(payload)
+        # Ignore formatting, key order and row order when detecting copies.
+        canonical = json.dumps({**payload, "pairs": pairs}, sort_keys=True)
+        digest = hashlib.sha256(canonical.encode()).digest()
+        if digest in digests:
+            raise ValueError(f"duplicate verdict content: {path}")
+        digests.add(digest)
+        for kind in ("reviewer", "run", "source"):
+            for key in (kind, f"{kind}_id", f"{kind}Id"):
+                if key not in payload:
+                    continue
+                value = payload[key]
+                if type(value) not in (str, int) or not str(value).strip():
+                    raise ValueError(f"invalid {key} in {path}")
+                identity = (kind, str(value).strip())
+                if identity in identities:
+                    raise ValueError(f"duplicate {kind} identity: {path}")
+                identities.add(identity)
+        reviews.append(pairs)
+    return reviews
 
 
 def main() -> None:
@@ -23,10 +54,10 @@ def main() -> None:
     if len(args.verdicts) < 3 or len(args.verdicts) % 2 == 0:
         raise SystemExit("provide an odd number of at least three verdict files")
 
-    reviews = [load_pairs(path) for path in args.verdicts]
-    pair_ids = set(reviews[0])
-    if any(set(review) != pair_ids for review in reviews[1:]):
-        raise SystemExit("all verdict files must contain the same pair ids")
+    try:
+        reviews = load_reviews(args.verdicts)
+    except (OSError, TypeError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
 
     threshold = len(reviews) // 2 + 1
     combined = []
@@ -34,7 +65,7 @@ def main() -> None:
         result: dict[str, object] = {"pair": pair_id}
         vote_summary: dict[str, object] = {}
         for slot in ("A", "B"):
-            votes = [review[pair_id].get(slot) for review in reviews]
+            votes = [review[pair_id][slot] for review in reviews]
             counts = Counter(votes)
             direction, count = counts.most_common(1)[0]
             result[slot] = direction if count >= threshold else "ambiguous"

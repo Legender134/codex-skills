@@ -6,22 +6,23 @@ Record the actual model/effort if the host exposes them, otherwise unknown.
 Changing a file does not change a running task. Retain existing provider, billing
 and concurrency boundaries. Do not default every job to maximal effort.
 
-## Image tooling (verified 2026-09-20)
+## Image tooling
 
 Built-in image generation remains the default. Its live schema determines which
 controls exist. If it exposes only a prompt and reference images, request the
 desired properties in the prompt and validate the returned image; do not claim
 hard size, quality or model control. Store requested and observed values separately.
 
-For an explicitly authorized API route, Image 2.5 Flare is a candidate for quick
+For an explicitly authorized API route, Image 2.6 Flare is a candidate for quick
 exploration; Sunburst is a candidate for identity-preserving edits and final art.
 Compare the same inputs before changing a production baseline. Neither model
 guarantees exact proportions, animation continuity or alpha quality.
 
-| Image 2.5 API control | Supported values / limits |
+| Image 2.6 API control | Supported values / limits |
 | --- | --- |
-| Models | `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`; both have `2026-09-08` snapshots |
-| Quality | `low`, `medium`, `high`, `xhigh`, `max`, `auto` |
+| Models | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` |
+| Complexity | `low`, `medium`, `high` (default). Controls planning before rendering. |
+| Quality | `low`, `medium`, `high`, `xhigh`, `max`, `auto` (default) |
 | Transparency | `background=transparent` with PNG or WebP; validate actual alpha |
 | Size | `auto`, or both edges divisible by 16, max edge 3840, ratio at most 3:1, 655360–8294400 total pixels |
 
@@ -31,20 +32,18 @@ or model comparison, preserve the baseline prompt, references, output dimensions
 format and explicitly selected quality when both models support them. Record any
 necessary parameter incompatibility; do not silently reset the baseline. Change
 one setting at a time in response to an unmet acceptance criterion, and measure
-quality and latency before adopting the change. Outputs above 3,686,400 total pixels
-(2560x1440) are experimental, not a default production target.
+quality and latency before adopting the change. Keep complexity fixed when
+comparing quality levels.
 Do not send runtime-cell sizes such as 192x208 to the API: generate within its
 limits, then deterministically register the result.
-Image 2 transparency is now in preview; older blanket rejection of transparency
-is not a reason to silently downgrade models. Preserve explicitly selected models
-and their own limits. An older local CLI may reject newer controls: inspect its
-version/help and perform an authorized compatibility update before using it.
+Preserve the selected model and its limits. If an older CLI rejects newer controls,
+check its version and help and obtain authorization for any compatibility update.
 This skill does not replace the host's bundled imagegen skill or authorize API use.
 
 Sources: [image generation](https://developers.openai.com/api/docs/guides/image-generation),
 [image prompting and migration](https://developers.openai.com/api/docs/guides/image-prompting),
-[Sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst),
-[Flare](https://developers.openai.com/api/docs/models/gpt-image-2.5-flare),
+[Sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst),
+[Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare),
 [Astra guidance](https://developers.openai.com/api/docs/guides/latest-model).
 
 ## Resume and approvals

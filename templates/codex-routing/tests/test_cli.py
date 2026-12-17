@@ -284,12 +284,13 @@ class CliTests(unittest.TestCase):
     def test_source_validation_binds_the_exact_approved_template_digests(self) -> None:
         report = validate_source(SOURCE_ROOT)
 
-        self.assertEqual(len(report.template_digests), 8)
+        self.assertEqual(len(report.template_digests), 9)
         self.assertEqual(
             tuple(path for path, _ in report.template_digests),
             (
                 "agents/routine_worker.toml",
                 "agents/critical_reviewer.toml",
+                "agents/doc_writer.toml",
                 "agents/explorer.toml",
                 "agents/reviewer.toml",
                 "agents/scout.toml",

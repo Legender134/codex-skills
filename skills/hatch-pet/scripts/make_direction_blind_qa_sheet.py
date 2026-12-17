@@ -9,6 +9,7 @@ import json
 import random
 from pathlib import Path
 
+from direction_blind_pairs import AXIS_PAIRS, CARDINAL_PAIRS
 from PIL import Image, ImageDraw
 
 COLUMNS = 8
@@ -36,23 +37,6 @@ LOOK_DIRECTION_LABELS = [
     "292.5",
     "315",
     "337.5",
-]
-
-AXIS_PAIRS = [
-    ("horizontal", "022.5", "screen-right", "337.5", "screen-left"),
-    ("horizontal", "045", "screen-right", "315", "screen-left"),
-    ("horizontal", "067.5", "screen-right", "292.5", "screen-left"),
-    ("horizontal", "090", "screen-right", "270", "screen-left"),
-    ("horizontal", "112.5", "screen-right", "247.5", "screen-left"),
-    ("horizontal", "135", "screen-right", "225", "screen-left"),
-    ("horizontal", "157.5", "screen-right", "202.5", "screen-left"),
-    ("vertical", "000", "up", "180", "down"),
-    ("vertical", "022.5", "up", "157.5", "down"),
-    ("vertical", "045", "up", "135", "down"),
-    ("vertical", "067.5", "up", "112.5", "down"),
-    ("vertical", "337.5", "up", "202.5", "down"),
-    ("vertical", "315", "up", "225", "down"),
-    ("vertical", "292.5", "up", "247.5", "down"),
 ]
 
 
@@ -113,33 +97,22 @@ def main() -> None:
     )
     answers: list[dict[str, object]] = []
 
-    axis_indexes = {"horizontal": 0, "vertical": 0}
-    for row, (axis, first_label, first_direction, second_label, second_direction) in enumerate(
-        AXIS_PAIRS
-    ):
-        axis_indexes[axis] += 1
-        pair_id = f"{axis}-{axis_indexes[axis]}"
-        pair = [
-            (first_label, first_direction),
-            (second_label, second_direction),
-        ]
+    for row, (pair_id, directions) in enumerate(AXIS_PAIRS.items()):
+        axis, number = pair_id.split("-")
+        pair = list(directions)
         rng.shuffle(pair)
         cells: list[tuple[str, str, Image.Image]] = []
         for source_label, expected_direction in pair:
             cells.append((source_label, expected_direction, atlas_cell(atlas, source_label)))
 
-        label = f"{axis.title()} pair {axis_indexes[axis]}"
+        label = f"{axis.title()} pair {number}"
         paste_cell(sheet, cells[0][2], label=f"{label} A", column=0, row=row)
         paste_cell(sheet, cells[1][2], label=f"{label} B", column=1, row=row)
         answers.append(
             {
                 "pair": pair_id,
                 "axis": axis,
-                "gate": (
-                    "hard"
-                    if {first_label, second_label} in ({"000", "180"}, {"090", "270"})
-                    else "review"
-                ),
+                "gate": "hard" if pair_id in CARDINAL_PAIRS else "review",
                 "A": {
                     "expected_direction": cells[0][1],
                     "source_direction": cells[0][0],

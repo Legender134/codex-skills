@@ -7,11 +7,16 @@ import argparse
 import json
 from pathlib import Path
 
-ALLOWED_DIRECTIONS = {"screen-left", "screen-right", "up", "down", "ambiguous"}
+from direction_blind_pairs import index_pairs
 
 
-def load_json(path: str) -> dict[str, object]:
-    return json.loads(Path(path).expanduser().resolve().read_text(encoding="utf-8"))
+def load_pairs(path: str, errors: list[str], *, answer_key: bool = False) -> dict[str, dict]:
+    try:
+        payload = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+        return index_pairs(payload, answer_key=answer_key)
+    except (OSError, TypeError, ValueError) as exc:
+        errors.append(f"{'answer key' if answer_key else 'verdicts'}: {exc}")
+        return {}
 
 
 def main() -> None:
@@ -21,35 +26,27 @@ def main() -> None:
     parser.add_argument("--json-out", required=True)
     args = parser.parse_args()
 
-    answer_key = load_json(args.answer_key)
-    verdicts = load_json(args.verdicts)
-    expected_by_pair = {entry["pair"]: entry for entry in answer_key.get("pairs", [])}
-    verdict_by_pair = {entry["pair"]: entry for entry in verdicts.get("pairs", [])}
     errors: list[str] = []
+    expected_by_pair = load_pairs(args.answer_key, errors, answer_key=True)
+    verdict_by_pair = load_pairs(args.verdicts, errors)
     warnings: list[str] = []
     unconfirmed: list[str] = []
     results: list[dict[str, object]] = []
 
     for pair_id, expected in expected_by_pair.items():
-        verdict = verdict_by_pair.get(pair_id)
-        if verdict is None:
-            errors.append(f"missing blind verdict for {pair_id}")
-            continue
-        axis = expected.get("axis", "horizontal")
+        if not verdict_by_pair:
+            break
+        verdict = verdict_by_pair[pair_id]
+        axis = pair_id.split("-")[0]
         gate = expected.get("gate", "hard")
-        if gate not in {"hard", "review"}:
-            errors.append(f"{pair_id} has invalid gate: {gate!r}")
-            gate = "hard"
         result: dict[str, object] = {"pair": pair_id, "axis": axis, "gate": gate}
         for slot in ("A", "B"):
-            observed = verdict.get(slot)
+            observed = verdict[slot]
             expected_direction = expected[slot].get(
                 "expected_direction",
                 expected[slot].get("expected_horizontal"),
             )
-            if observed not in ALLOWED_DIRECTIONS:
-                errors.append(f"{pair_id} {slot} has invalid classification: {observed!r}")
-            elif observed == "ambiguous":
+            if observed == "ambiguous":
                 message = f"{pair_id} {slot} {axis} axis is ambiguous"
                 warnings.append(message)
                 if gate == "hard":
@@ -73,10 +70,6 @@ def main() -> None:
             else:
                 warnings.append(message)
         results.append(result)
-
-    extra_pairs = sorted(set(verdict_by_pair) - set(expected_by_pair))
-    if extra_pairs:
-        errors.append(f"unexpected blind verdict pairs: {', '.join(extra_pairs)}")
 
     output = {
         "ok": not errors and not unconfirmed,

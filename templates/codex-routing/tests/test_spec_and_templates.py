@@ -17,15 +17,16 @@ class PolicyTemplateTests(unittest.TestCase):
         self.assertEqual(GLOBAL_POLICIES["windows"].max_threads, 2)
         self.assertEqual(GLOBAL_POLICIES["wsl"].max_threads, 2)
         for policy in GLOBAL_POLICIES.values():
-            self.assertEqual(policy.primary_model, "gpt-6.1-sol")
-            self.assertEqual(
-                policy.primary_effort, "xhigh"
-            )
-            self.assertEqual(policy.default_subagent_model, "gpt-6.1-sol")
+            self.assertEqual(policy.primary_model, "gpt-6.3-astra")
+            self.assertEqual(policy.primary_effort, "high")
+            self.assertEqual(policy.default_subagent_model, "gpt-6.3-astra")
             self.assertEqual(policy.default_subagent_effort, "high")
 
-    def test_no_child_role_defaults_to_max(self) -> None:
-        self.assertTrue(all(p.effort != "max" for p in AGENT_POLICIES.values()))
+    def test_only_critical_reviewer_defaults_to_max(self) -> None:
+        self.assertEqual(
+            {name for name, policy in AGENT_POLICIES.items() if policy.effort == "max"},
+            {"critical_reviewer"},
+        )
 
     def test_no_project_routing_templates(self) -> None:
         self.assertFalse(list((ROOT / "templates/projects").glob("*")))
@@ -37,12 +38,13 @@ class PolicyTemplateTests(unittest.TestCase):
                 for name, policy in AGENT_POLICIES.items()
             },
             {
-                "scout": ("gpt-6-luna", "high", "read-only"),
-                "explorer": ("gpt-6.1-sol", "high", "read-only"),
-                "worker": ("gpt-6.1-sol", "high", "workspace-write"),
-                "reviewer": ("gpt-6.1-sol", "high", "read-only"),
-                "routine_worker": ("gpt-6.1-sol", "high", "workspace-write"),
-                "critical_reviewer": ("gpt-6-astra", "high", "read-only"),
+                "scout": ("gpt-6-luna", "low", "read-only"),
+                "explorer": ("gpt-6.3-astra", "high", "read-only"),
+                "worker": ("gpt-6.3-astra", "high", "workspace-write"),
+                "reviewer": ("gpt-6.3-astra", "xhigh", "read-only"),
+                "routine_worker": ("gpt-6.3-astra", "medium", "workspace-write"),
+                "doc_writer": ("gpt-6.3-astra", "medium", "workspace-write"),
+                "critical_reviewer": ("gpt-6.3-astra", "max", "read-only"),
             },
         )
 
