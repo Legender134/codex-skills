@@ -71,4 +71,6 @@ python3 skills/codex-sync-skills/scripts/test_sync_skills.py
 
 ## License
 
-MIT, except `skills/hatch-pet`, which retains its [Apache-2.0 license](skills/hatch-pet/LICENSE.txt) and [adaptation notice](skills/hatch-pet/NOTICE.md).
+You may use, modify and redistribute Legender134’s original work for noncommercial purposes under the [Noncommercial Use License](LICENSE). Commercial use requires separate prior written permission from the relevant rights holders.
+
+Other contributors’ separately licensed work retains its [original terms](LICENSES/MIT.txt). `skills/hatch-pet` retains its [Apache-2.0 license](skills/hatch-pet/LICENSE.txt) and [adaptation notice](skills/hatch-pet/NOTICE.md).

@@ -1,21 +1,52 @@
-MIT License
+Noncommercial Use License 1.0
 
-Copyright (c) 2026 Legender134
+Legender134 grants this license only for the original material identified
+below and only to the extent Legender134 has the right to license it.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Noncommercial rights
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+You may use, run, copy, study, modify and redistribute the covered material,
+with or without changes, worldwide and without charge, solely for
+noncommercial purposes. You may also create and share adaptations on the
+same basis. Each recipient receives these permissions directly from the
+licensor.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Commercial use
+
+Commercial use requires separate prior written permission from the relevant
+rights holders. This license grants no such permission. Commercial use means
+use for commercial advantage or monetary compensation, including sale,
+paid hosting, incorporation into a commercial product or service, and use
+in business operations for commercial gain. Providing a copy at no charge
+does not by itself make a commercial use noncommercial.
+
+3. Redistribution
+
+Include this license and all applicable copyright, attribution and license
+notices with each copy or adaptation you distribute. Mark your changes
+clearly. Do not offer commercial rights to the covered material under this
+license.
+
+4. Other rights
+
+Contributions that Legender134 cannot relicense, third-party material and
+components with separate terms remain subject to their own terms. Nothing
+here limits those rights, withdraws rights granted for earlier versions,
+or restricts uses permitted by law without permission. All other rights
+in the covered material are reserved.
+
+5. Disclaimer
+
+The material is provided as is, without warranties of any kind. To the
+extent allowed by law, the licensor is not liable for any loss or damage
+arising from its use.
+
+Scope
+
+Original skills, templates, scripts and documentation licensed by
+Legender134. Copyright (c) 2026 Legender134.
+
+The separately licensed skills/hatch-pet directory retains its Apache-2.0
+license and notices. LICENSES/MIT.txt preserves the original terms for
+contributions that remain under MIT. It is not an alternative license for
+material covered by this license.
